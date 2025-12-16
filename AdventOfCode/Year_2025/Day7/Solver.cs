@@ -4,7 +4,7 @@ namespace AdventOfCode.Year_2025.Day7;
 
 public static class Solver
 {
-    const string InputFile = "Year_2025/inputs/day7_1.txt";
+    const string InputFile = "Year_2025/inputs/day7_bsp.txt";
     private static string[] _inputRaw;
     private static char[,] _map;
     private static int dimX;
