@@ -167,10 +167,13 @@ public static class Solver
             }
 
             BuildGleichungsMatrix(buttonpressEffektList, splitted[^1], out var gleichungen);
-            PrintGleichungsMatrix(gleichungen);
+            //PrintGleichungsMatrix(gleichungen);
             var sortedGleichungen = SortMatrixGleichungen(gleichungen);
             Console.WriteLine("----------");
             PrintGleichungsMatrix(sortedGleichungen);
+            var eleminierteGleichungen = GaussElimination(sortedGleichungen);
+            Console.WriteLine("---ELEM---");
+            PrintGleichungsMatrix(eleminierteGleichungen);
 
             //var bla = GetColumnsWithOnlyOne1(gleichungen);
             //Console.WriteLine("Cols: " + gleichungen.GetLength(0) + " one 1: " + bla);
@@ -182,25 +185,81 @@ public static class Solver
         Console.WriteLine("Erg: " + gesCnt);
     }
 
-    private static int[,] SortMatrixGleichungen(int[,] gleichungen)
+    private static decimal[,] GaussElimination(decimal[,] gleichungen)
+    {
+        var dimX = gleichungen.GetLength(0);
+        var dimY = gleichungen.GetLength(1);
+        var resultGleichungen = new decimal[dimX, dimY];
+        for (int x = 0; x < dimX; x++)
+        {
+            if (x >= dimY) break;
+            for (int y = x; y < dimY - 1; y++)
+            {
+                if (gleichungen[x, y + 1] != 0)
+                {
+                    if (gleichungen[x, x] == 0) continue; //ReferenzZEILE ist gleich der SPALTE, daher x,x
+                    /*var faktor = gleichungen[x, y + 1] / gleichungen[x, x];
+                    if (faktor is < 1 and > 0)
+                    {
+                        var nenner = gleichungen[x, y + 1];
+                        var zaehler = gleichungen[x, x];
+                        Console.WriteLine($"1/x: {1 / faktor} Nenner: {nenner} Zaehler: {zaehler}");
+                        var stopStr = "";
+                    }*/
+                    //cur-ref -> ref * cur - cur * ref
+                    var faktorFuerRefZeile = gleichungen[x, y + 1];
+                    var faktorFuerZuEleminierendeZeile = gleichungen[x, x];
+                    for (int xx = 0; xx < dimX; xx++)
+                    {
+                        //resultGleichungen[xx, y] = gleichungen[xx, y];
+                        try
+                        {
+                            //gleichungen[xx, y + 1] -= faktor * gleichungen[xx, x];
+                            //gleichungen[xx, y + 1] = Math.Round(gleichungen[xx, y + 1], 5);
+                            //gleichungen[xx, y + 1] *= 6;
+                            gleichungen[xx, y + 1] = faktorFuerZuEleminierendeZeile * gleichungen[xx, y + 1] -
+                                                     faktorFuerRefZeile * gleichungen[xx, x];
+                        }
+                        catch (Exception e)
+                        {
+                            Console.WriteLine(e);
+                            throw;
+                        }
+                        //gleichungen[xx, y] = 0;
+                    }
+                }
+            }
+
+            //Console.WriteLine($"Spalte: {x}");
+            gleichungen = SortMatrixGleichungen(gleichungen);
+            //PrintGleichungsMatrix(gleichungen);
+            //break;
+        }
+
+        //PrintGleichungsMatrix(gleichungen);
+        return gleichungen;
+    }
+
+    private static decimal[,] SortMatrixGleichungen(decimal[,] gleichungen)
     {
         var dimX = gleichungen.GetLength(0);
         var dimY = gleichungen.GetLength(1);
         var yPointer = 0;
         var kopierteZeilen = new List<int>();
-        var resultGleichungen = new int[dimX, dimY];
+        var resultGleichungen = new decimal[dimX, dimY];
         for (int x = 0; x < dimX; x++)
         {
             if (x >= dimY || yPointer >= dimY) break;
             for (int y = 0; y < dimY; y++)
             {
+                if (kopierteZeilen.Contains(y)) continue;
                 if (gleichungen[x, y] != 0)
                 {
                     kopierteZeilen.Add(y);
                     for (int xx = 0; xx < dimX; xx++)
                     {
                         resultGleichungen[xx, yPointer] = gleichungen[xx, y];
-                        gleichungen[xx, y] = 0;
+                        //gleichungen[xx, y] = 0;
                     }
 
                     yPointer++;
@@ -216,6 +275,7 @@ public static class Solver
                 resultGleichungen[xx, yPointer] = gleichungen[xx, y];
                 gleichungen[xx, y] = 0;
             }
+
             yPointer++;
         }
 
@@ -239,14 +299,14 @@ public static class Solver
         return columnsCntWithOnlyOne1;
     }
 
-    private static void PrintGleichungsMatrix(int[,] gleichungen)
+    private static void PrintGleichungsMatrix(decimal[,] gleichungen)
     {
         for (int y = 0; y < gleichungen.GetLength(1); y++)
         {
             var newLineStr = "";
             for (int x = 0; x < gleichungen.GetLength(0); x++)
             {
-                newLineStr += gleichungen[x, y];
+                newLineStr += Math.Round(gleichungen[x, y], 1).ToString().PadLeft(6, ' ');
             }
 
             Console.WriteLine(newLineStr);
@@ -255,12 +315,12 @@ public static class Solver
 
 
     private static void BuildGleichungsMatrix(List<List<int>> buttonpressEffektList, string joltageConfig,
-        out int[,] gleichungen)
+        out decimal[,] gleichungen)
     {
         var stopstr = "";
         var splitted = joltageConfig.Split(',', StringSplitOptions.RemoveEmptyEntries);
         var listJoltage = splitted.Select(a => int.Parse(a.Trim('{').Trim('}'))).ToList();
-        gleichungen = new int[buttonpressEffektList.Count, listJoltage.Count];
+        gleichungen = new decimal[buttonpressEffektList.Count, listJoltage.Count];
         for (var y = 0; y < listJoltage.Count; y++)
         {
             for (var x = 0; x < buttonpressEffektList.Count; x++)
