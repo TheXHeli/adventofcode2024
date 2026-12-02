@@ -7,7 +7,7 @@ public record Aufgabe(int LightConfig, List<int> ButtonEffekte, string Unbekannt
 
 public static class Solver
 {
-    const string InputFile = "Year_2025/inputs/day10_1.txt";
+    const string InputFile = "Year_2025/inputs/day10_bsp.txt";
     private static string[] _inputRaw;
     private static long _checkCnt;
     private static long _maxReachedTiefe;
@@ -141,18 +141,6 @@ public static class Solver
         // 0 1 0 0 0 1   5
         // 0 0 1 1 1 0   4
         // 0 0 0 0 1 1   3
-        //aus echt Daten 1:
-        // 100101001110
-        // 100001000110
-        // 110111001011
-        // 100001010110
-        // 010001110011
-        // 010000110100
-        // 001001000111
-        // 001011010100
-        // 000011011010
-        // 000011001110
-        // xxx?x??????? 
 
         _inputRaw = File.ReadAllLines(InputFile);
         //int[,] _gleichungen;
@@ -170,14 +158,15 @@ public static class Solver
             //PrintGleichungsMatrix(gleichungen);
             var sortedGleichungen = SortMatrixGleichungen(gleichungen);
             Console.WriteLine("----------");
-            PrintGleichungsMatrix(sortedGleichungen);
+            //PrintGleichungsMatrix(sortedGleichungen);
             var eleminierteGleichungen = GaussElimination(sortedGleichungen);
             Console.WriteLine("---ELEM---");
             PrintGleichungsMatrix(eleminierteGleichungen);
 
             //var bla = GetColumnsWithOnlyOne1(gleichungen);
             //Console.WriteLine("Cols: " + gleichungen.GetLength(0) + " one 1: " + bla);
-            break;
+            TrySolveGleichungssystem(eleminierteGleichungen);
+            //break;
         }
 
         stopW.Stop();
@@ -185,11 +174,67 @@ public static class Solver
         Console.WriteLine("Erg: " + gesCnt);
     }
 
-    private static decimal[,] GaussElimination(decimal[,] gleichungen)
+    private static void TrySolveGleichungssystem(int[,] gleichungen)
+    {
+        //unklare Variablen heraussuchen
+        var dimX = gleichungen.GetLength(0);
+        var dimY = gleichungen.GetLength(1);
+        var unklareVariable = new List<int>();
+        for (int x = 0; x < dimX - 1; x++)
+        {
+            if (x >= dimY)
+            {
+                for (int xx = x; xx < dimX - 1; xx++) //-1, weil Summenzeile egal
+                {
+                    unklareVariable.Add(xx);
+                }
+
+                break;
+            }
+
+            if (gleichungen[x, x] == 0) unklareVariable.Add(x);
+        }
+
+        Console.WriteLine("Unklare Positionen: " + string.Join(',', unklareVariable));
+        //diese dann nach System setzen
+        var startLoesungsVektor = new int?[dimX - 1];
+        for (int j = 0; j < unklareVariable.Count; j++)
+        {
+            startLoesungsVektor[unklareVariable[j]] = 0;
+        }
+
+        TryToSolve(gleichungen, unklareVariable, startLoesungsVektor, 1, 0);
+
+        //gesamtes Gleichungssystem damit lösen von unten nach oben, wenn eine gleichung nicht erfüllt abbrechen und nächste Kombination probieren
+    }
+
+    private static void TryToSolve(int[,] gleichungen, List<int> unklareVariable, int?[] loesungsVektor,
+        int maxTiefe, int tiefe)
+    {
+        if (tiefe > maxTiefe) return;
+        var dimX = gleichungen.GetLength(0);
+        var dimY = gleichungen.GetLength(1);
+        //Hier Gleichungsystem Lösen!, danach die Variablen rekursiv hocharbeiten
+        for (int j = 0; j < unklareVariable.Count; j++)
+        {
+            var neuerLoesungsVektor = new int?[dimX - 1];
+            for (int i = 0; i < neuerLoesungsVektor.Length; i++)
+            {
+                neuerLoesungsVektor[i] = loesungsVektor[i];
+            }
+            neuerLoesungsVektor[unklareVariable[j]]++;
+            Console.WriteLine(string.Join(',', neuerLoesungsVektor.Select(a => a == null ? "-" : a.ToString())));
+            
+            TryToSolve(gleichungen, unklareVariable, neuerLoesungsVektor, maxTiefe, tiefe + 1);
+        }
+    }
+
+
+    private static int[,] GaussElimination(int[,] gleichungen)
     {
         var dimX = gleichungen.GetLength(0);
         var dimY = gleichungen.GetLength(1);
-        var resultGleichungen = new decimal[dimX, dimY];
+        //var resultGleichungen = new int[dimX, dimY];
         for (int x = 0; x < dimX; x++)
         {
             if (x >= dimY) break;
@@ -240,13 +285,13 @@ public static class Solver
         return gleichungen;
     }
 
-    private static decimal[,] SortMatrixGleichungen(decimal[,] gleichungen)
+    private static int[,] SortMatrixGleichungen(int[,] gleichungen)
     {
         var dimX = gleichungen.GetLength(0);
         var dimY = gleichungen.GetLength(1);
         var yPointer = 0;
         var kopierteZeilen = new List<int>();
-        var resultGleichungen = new decimal[dimX, dimY];
+        var resultGleichungen = new int[dimX, dimY];
         for (int x = 0; x < dimX; x++)
         {
             if (x >= dimY || yPointer >= dimY) break;
@@ -299,14 +344,14 @@ public static class Solver
         return columnsCntWithOnlyOne1;
     }
 
-    private static void PrintGleichungsMatrix(decimal[,] gleichungen)
+    private static void PrintGleichungsMatrix(int[,] gleichungen)
     {
         for (int y = 0; y < gleichungen.GetLength(1); y++)
         {
             var newLineStr = "";
             for (int x = 0; x < gleichungen.GetLength(0); x++)
             {
-                newLineStr += Math.Round(gleichungen[x, y], 1).ToString().PadLeft(6, ' ');
+                newLineStr += gleichungen[x, y].ToString().PadLeft(6, ' ');
             }
 
             Console.WriteLine(newLineStr);
@@ -315,18 +360,20 @@ public static class Solver
 
 
     private static void BuildGleichungsMatrix(List<List<int>> buttonpressEffektList, string joltageConfig,
-        out decimal[,] gleichungen)
+        out int[,] gleichungen)
     {
         var stopstr = "";
         var splitted = joltageConfig.Split(',', StringSplitOptions.RemoveEmptyEntries);
         var listJoltage = splitted.Select(a => int.Parse(a.Trim('{').Trim('}'))).ToList();
-        gleichungen = new decimal[buttonpressEffektList.Count, listJoltage.Count];
+        gleichungen = new int[buttonpressEffektList.Count + 1, listJoltage.Count];
         for (var y = 0; y < listJoltage.Count; y++)
         {
             for (var x = 0; x < buttonpressEffektList.Count; x++)
             {
                 if (buttonpressEffektList[x].Contains(y)) gleichungen[x, y] = 1;
             }
+
+            gleichungen[buttonpressEffektList.Count, y] = listJoltage[y];
         }
     }
 
