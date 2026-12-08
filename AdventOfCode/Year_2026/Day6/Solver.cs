@@ -102,14 +102,14 @@ public static class Solver
         }
 
         var transformListe = new List<TransFormType>();
-        //transformListe.Add(TransFormType.Nichts);
-        //transformListe.Add(TransFormType.SpiegelungX);
-        //transformListe.Add(TransFormType.SpiegelungY);
-        //transformListe.Add(TransFormType.SpiegelungSchraegRechtsOben);
-        //transformListe.Add(TransFormType.SpiegelungSchraegLinksOben);
-        //transformListe.Add(TransFormType.Drehung90);
+        transformListe.Add(TransFormType.Nichts);
+        transformListe.Add(TransFormType.SpiegelungX);
+        transformListe.Add(TransFormType.SpiegelungY);
+        transformListe.Add(TransFormType.SpiegelungSchraegRechtsOben);
+        transformListe.Add(TransFormType.SpiegelungSchraegLinksOben);
+        transformListe.Add(TransFormType.Drehung90);
         transformListe.Add(TransFormType.Drehung180);
-        //transformListe.Add(TransFormType.Drehung270);
+        transformListe.Add(TransFormType.Drehung270);
 
         foreach (var transFormType in transformListe)
         {
