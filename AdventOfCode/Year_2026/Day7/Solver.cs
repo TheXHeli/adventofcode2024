@@ -4,6 +4,8 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
 using Microsoft.VisualBasic;
 using Microsoft.VisualBasic.CompilerServices;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace AdventOfCode.Year_2026.Day7;
 
@@ -217,6 +219,7 @@ public static class Solver
             _map[punkt.x - leftXBorder, punkt.y - topBorder] = true;
         }
 
+        using var image = new Image<Rgba32>(mapDimX, mapDimY);
         for (int y = 1; y < mapDimY - 1; y++)
         {
             //var colStr = "";
@@ -224,6 +227,17 @@ public static class Solver
             {
                 if (_map[x, y])
                 {
+                    image[x, y] = new Rgba32(255, 123, 22, 255);
+                    image[x + 1, y] = new Rgba32(255, 123, 22, 255);
+                    image[x - 1, y] = new Rgba32(255, 123, 22, 255);
+                    image[x, y - 1] = new Rgba32(255, 123, 22, 255);
+                    image[x + 1, y - 1] = new Rgba32(255, 123, 22, 255);
+                    image[x - 1, y - 1] = new Rgba32(255, 123, 22, 255);
+                    image[x, y + 1] = new Rgba32(255, 123, 22, 255);
+                    image[x + 1, y + 1] = new Rgba32(255, 123, 22, 255);
+                    image[x - 1, y + 1] = new Rgba32(255, 123, 22, 255);
+
+
                     //colStr += "#";
                     if (_map[x + 1, y - 1] && _map[x + 1, y + 1] && _map[x - 1, y - 1] && _map[x - 1, y + 1])
                     {
@@ -242,6 +256,20 @@ public static class Solver
             }
             //File.AppendAllText("output.txt", colStr + Environment.NewLine);
         }
+
+        image.SaveAsPng("ausgabe.png");
+
+
+        using var image2 = new Image<Rgba32>(400, 300);
+        for (int y = 0; y < image2.Height; y++)
+        {
+            for (int x = 0; x < image2.Width; x++)
+            {
+                image2[x, y] = new Rgba32(255, 123, 22, 255); // Komplett Orange
+            }
+        }
+
+        image2.SaveAsPng("orange.png");
 
         stopW.Stop();
         Console.WriteLine(stopW.Elapsed);
