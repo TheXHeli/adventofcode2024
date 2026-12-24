@@ -17,7 +17,7 @@ enum Anschluss
 
 public static class Solver
 {
-    const string InputFile = "Year_2026/inputs/day9_bsp2.txt";
+    const string InputFile = "Year_2026/inputs/day9_1.txt";
     private static string[] _inputRaw;
     private static char[,] _map;
     private static int _borderX;
@@ -25,6 +25,8 @@ public static class Solver
 
     private static Dictionary<char, List<Anschluss>> _anschlussConfig =
         new Dictionary<char, List<Anschluss>>();
+
+    private static Dictionary<char, long> _pcbKosten = new Dictionary<char, long>();
 
     private static List<Anschluss> _alleAnschluesse =
         [Anschluss.Links, Anschluss.Rechts, Anschluss.Oben, Anschluss.Unten];
@@ -60,6 +62,12 @@ public static class Solver
         _anschlussConfig.Add('|', [Anschluss.Oben, Anschluss.Unten]);
         _anschlussConfig.Add('.', []);
         _anschlussConfig.Add('#', []);
+        _pcbKosten.Add('|', 2);
+        _pcbKosten.Add('-', 3);
+        _pcbKosten.Add('F', 5);
+        _pcbKosten.Add('7', 7);
+        _pcbKosten.Add('L', 11);
+        _pcbKosten.Add('J', 13);
     }
 
     private static void TryToResolve()
@@ -89,6 +97,21 @@ public static class Solver
 
             WriteResultMap();
         } while (changed);
+
+        //Kosten ermitteln
+        long kosten = 0;
+        for (int y = 1; y < _borderY - 1; y++)
+        {
+            for (int x = 1; x < _borderX - 1; x++)
+            {
+                if (_pcbKosten.ContainsKey(_map[x, y]))
+                {
+                    var faktor = 1 + (y - 1) + (x - 1) * 1000;
+                    kosten += faktor * _pcbKosten[_map[x, y]];
+                }
+            }
+        }
+        Console.WriteLine(kosten);
     }
 
     private static bool PasstElement(int x, int y, char elem)
