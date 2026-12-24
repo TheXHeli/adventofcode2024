@@ -17,7 +17,7 @@ enum Anschluss
 
 public static class Solver
 {
-    const string InputFile = "Year_2026/inputs/day9_bsp.txt";
+    const string InputFile = "Year_2026/inputs/day9_bsp2.txt";
     private static string[] _inputRaw;
     private static char[,] _map;
     private static int _borderX;
@@ -25,6 +25,9 @@ public static class Solver
 
     private static Dictionary<char, List<Anschluss>> _anschlussConfig =
         new Dictionary<char, List<Anschluss>>();
+
+    private static List<Anschluss> _alleAnschluesse =
+        [Anschluss.Links, Anschluss.Rechts, Anschluss.Oben, Anschluss.Unten];
 
     public static void SolveIt_1stPart()
     {
@@ -48,13 +51,14 @@ public static class Solver
 
     private static void FillAnschlussConfig()
     {
+        //Anschluss.Links, Anschluss.Rechts, Anschluss.Oben, Anschluss.Unten
         _anschlussConfig.Add('F', [Anschluss.Rechts, Anschluss.Unten]);
         _anschlussConfig.Add('J', [Anschluss.Oben, Anschluss.Links]);
         _anschlussConfig.Add('7', [Anschluss.Links, Anschluss.Unten]);
         _anschlussConfig.Add('L', [Anschluss.Oben, Anschluss.Rechts]);
         _anschlussConfig.Add('-', [Anschluss.Links, Anschluss.Rechts]);
         _anschlussConfig.Add('|', [Anschluss.Oben, Anschluss.Unten]);
-        _anschlussConfig.Add('.', [Anschluss.Links, Anschluss.Rechts, Anschluss.Unten, Anschluss.Oben]);
+        _anschlussConfig.Add('.', []);
         _anschlussConfig.Add('#', []);
     }
 
@@ -92,18 +96,74 @@ public static class Solver
         if (_map[x, y] != '.') return false;
         //Anschlüsse von den Umgebenen Elementen hin zu dem neuen prüfen, nicht umgekehrt
         //das neue Element muss sich fluent integrieren können und keine Konflikte erzeugen
-        var configLinks = _anschlussConfig[_map[x - 1, y]];
         var configCur = _anschlussConfig[elem];
-        if (configLinks.Contains(Anschluss.Rechts) && !configCur.Contains(Anschluss.Links)) return false;
-        var configRechts = _anschlussConfig[_map[x + 1, y]];
-        if (configRechts.Contains(Anschluss.Links) && !configCur.Contains(Anschluss.Rechts)) return false;
-        var configOben = _anschlussConfig[_map[x, y - 1]];
-        if (configOben.Contains(Anschluss.Unten) && !configCur.Contains(Anschluss.Oben)) return false;
-        var configUnten = _anschlussConfig[_map[x, y + 1]];
-        if (configUnten.Contains(Anschluss.Oben) && !configCur.Contains(Anschluss.Unten)) return false;
+        var configCurReste = _alleAnschluesse.Where(a => !configCur.Contains(a)).ToList();
 
-        
-        return true;
+        if (_map[x - 1, y] != '.')
+        {
+            var configLinks = _anschlussConfig[_map[x - 1, y]];
+            if (configLinks.Contains(Anschluss.Rechts) && !configCur.Contains(Anschluss.Links)) return false;
+            if (configCur.Contains(Anschluss.Links) && !configLinks.Contains(Anschluss.Rechts)) return false;
+        }
+
+        if (_map[x + 1, y] != '.')
+        {
+            var configRechts = _anschlussConfig[_map[x + 1, y]];
+            if (configRechts.Contains(Anschluss.Links) && !configCur.Contains(Anschluss.Rechts)) return false;
+            if (configCur.Contains(Anschluss.Rechts) && !configRechts.Contains(Anschluss.Links)) return false;
+        }
+
+        if (_map[x, y - 1] != '.')
+        {
+            var configOben = _anschlussConfig[_map[x, y - 1]];
+            if (configOben.Contains(Anschluss.Unten) && !configCur.Contains(Anschluss.Oben)) return false;
+            if (configCur.Contains(Anschluss.Oben) && !configOben.Contains(Anschluss.Unten)) return false;
+        }
+
+        if (_map[x, y + 1] != '.')
+        {
+            var configUnten = _anschlussConfig[_map[x, y + 1]];
+            if (configUnten.Contains(Anschluss.Oben) && !configCur.Contains(Anschluss.Unten)) return false;
+            if (configCur.Contains(Anschluss.Unten) && !configUnten.Contains(Anschluss.Oben)) return false;
+        }
+
+        //Element passt grundsätzlich, nun prüfen ob volle echte zwei Verbindungen exisieren, dann true
+        //Falls nicht, müssen die nicht verbundenen Kanten an nicht . elementen angrenzen
+
+        var allesEchteElemente = true;
+        foreach (var tmpEntry in configCur)
+        {
+            var seitenElement = GetElementFromCurPosAndConfig(x, y, tmpEntry);
+            if (seitenElement == '.') allesEchteElemente = false;
+        }
+
+        if (allesEchteElemente) return true;
+
+        allesEchteElemente = true;
+        foreach (var tmpEntry in configCurReste)
+        {
+            var seitenElement = GetElementFromCurPosAndConfig(x, y, tmpEntry);
+            if (seitenElement == '.') allesEchteElemente = false;
+        }
+
+        return allesEchteElemente;
+    }
+
+    private static char GetElementFromCurPosAndConfig(int x, int y, Anschluss anschluss)
+    {
+        switch (anschluss)
+        {
+            case Anschluss.Links:
+                return _map[x - 1, y];
+            case Anschluss.Rechts:
+                return _map[x + 1, y];
+            case Anschluss.Oben:
+                return _map[x, y - 1];
+            case Anschluss.Unten:
+                return _map[x, y + 1];
+            default:
+                throw new ArgumentOutOfRangeException(nameof(anschluss), anschluss, null);
+        }
     }
 
     public static void SolveIt_2ndPart()
