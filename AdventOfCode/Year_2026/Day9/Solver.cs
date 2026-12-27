@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using System.Dynamic;
+using System.IO.Hashing;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
+using Google.OrTools.Init;
 using Microsoft.VisualBasic;
 using Microsoft.VisualBasic.CompilerServices;
+using Google.OrTools.Sat;
 
 namespace AdventOfCode.Year_2026.Day9;
 
@@ -17,11 +20,13 @@ enum Anschluss
 
 public static class Solver
 {
-    const string InputFile = "Year_2026/inputs/day9_1.txt";
+    const string InputFile = "Year_2026/inputs/day9_bsp.txt";
     private static string[] _inputRaw;
     private static char[,] _map;
     private static int _borderX;
     private static int _borderY;
+    private static int _dimX;
+    private static int _dimY;
 
     private static Dictionary<char, List<Anschluss>> _anschlussConfig =
         new Dictionary<char, List<Anschluss>>();
@@ -111,6 +116,7 @@ public static class Solver
                 }
             }
         }
+
         Console.WriteLine(kosten);
     }
 
@@ -195,8 +201,104 @@ public static class Solver
         stopW.Start();
         long gesCnt = 0;
         _inputRaw = File.ReadAllLines(InputFile);
+
+        _borderY = _inputRaw.Length + 2;
+        _borderX = _inputRaw[0].Length + 2;
+        _dimY = _inputRaw.Length;
+        _dimX = _inputRaw[0].Length;
+
+        FillInputMap();
+        FillAnschlussConfig();
+        WriteResultMap();
+        TryToResolve();
+        TryToSolveWithCPSAT();
+
+
         stopW.Stop();
         Console.WriteLine(stopW.Elapsed);
+    }
+
+    private static void TryToSolveWithCPSAT()
+    {
+        var model = new CpModel();
+        var circuit = model.AddCircuit();
+        for (int y = 1; y < _borderY - 1; y++)
+        {
+            for (int x = 1; x < _borderX - 1; x++)
+            {
+                var curKnoten = (y - 1) * _dimX + x - 1;
+                foreach (var anschluss in _alleAnschluesse)
+                {
+                    var zielKnoten = GetZielKnoten(x, y, _map[x, y], anschluss);
+                    if (zielKnoten != -1)
+                    {
+                        var kante = model.NewBoolVar($"{curKnoten}_{zielKnoten}");
+                        circuit.AddArc(curKnoten, zielKnoten, kante);
+                        Console.WriteLine($"{curKnoten}_{zielKnoten}");
+                    }
+                }
+            }
+        }
+
+        var solver = new CpSolver();
+        var result = solver.Solve(model);
+        Console.WriteLine(result);
+    }
+
+    private static int GetZielKnoten(int x, int y, char elem, Anschluss anschluss)
+    {
+        if (elem == '#') return -1;
+        if (elem != '.')
+        {
+            var curConfig = _anschlussConfig[elem];
+            if (curConfig.Contains(anschluss))
+            {
+                switch (anschluss)
+                {
+                    case Anschluss.Links:
+                        return (y - 1) * _dimX + x - 2;
+                    case Anschluss.Rechts:
+                        return (y - 1) * _dimX + x;
+                    case Anschluss.Oben:
+                        return (y - 2) * _dimX + x - 1;
+                    case Anschluss.Unten:
+                        return (y) * _dimX + x - 1;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(anschluss), anschluss, null);
+                }
+            }
+        }
+        else
+        {
+            //vom punkt reihum schauen, ob ein # oder Rand
+            switch (anschluss)
+            {
+                case Anschluss.Links:
+                    var elemLinks = _map[x - 1, y];
+                    var configLinks = _anschlussConfig[elemLinks];
+                    if (elemLinks == '.' || configLinks.Contains(Anschluss.Rechts)) return (y - 1) * _dimX + x - 2;
+                    break;
+                case Anschluss.Rechts:
+                    var elemRechts = _map[x + 1, y];
+                    var configRechts = _anschlussConfig[elemRechts];
+                    if (elemRechts == '.' || configRechts.Contains(Anschluss.Links)) return (y - 1) * _dimX + x;
+                    break;
+                case Anschluss.Oben:
+                    var elemOben = _map[x, y - 1];
+                    var configOben = _anschlussConfig[elemOben];
+                    if (elemOben == '.' || configOben.Contains(Anschluss.Unten)) return (y - 2) * _dimX + x - 1;
+                    break;
+                case Anschluss.Unten:
+                    var elemUnten = _map[x, y + 1];
+                    var configUnten = _anschlussConfig[elemUnten];
+                    if (elemUnten == '.' || configUnten.Contains(Anschluss.Oben))  return (y) * _dimX + x - 1;
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(anschluss), anschluss, null);
+            }
+        }
+
+        return -1;
     }
 
     private static void FillInputMap()
