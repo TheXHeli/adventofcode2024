@@ -23,7 +23,7 @@ enum Anschluss
 
 public static class Solver
 {
-    const string InputFile = "Year_2026/inputs/day10_bsp.txt";
+    const string InputFile = "Year_2026/inputs/day10_1.txt";
     private static string[] _inputRaw;
     private static char[,] _map;
     private static int _borderX;
@@ -43,7 +43,7 @@ public static class Solver
     {
         var stopW = new Stopwatch();
         stopW.Start();
-        long gesCnt = 0;
+        long gesProdukt = 1;
         _inputRaw = File.ReadAllLines(InputFile);
         _borderY = _inputRaw.Length;
         _borderX = _inputRaw.Select(row => row.Length).ToList().Max();
@@ -54,18 +54,34 @@ public static class Solver
         FillInputMap();
         ErzeugeKanten();
         WriteResultMap();
+        var yBereichRoboterZuordnung = new Dictionary<int, List<long>>();
         foreach (var roboter in _roboter)
         {
-            DijkstraErmittlung(roboter);
+            var roboterPos = GetXYFromPos(roboter);
+            if (!yBereichRoboterZuordnung.ContainsKey(roboterPos.y)) yBereichRoboterZuordnung.Add(roboterPos.y, []);
+            yBereichRoboterZuordnung[roboterPos.y].Add(roboter);
         }
+
+        
+        foreach (var bereich in yBereichRoboterZuordnung)
+        {
+            var summeSteps = 0;
+            foreach (var roboter in bereich.Value)
+            {
+                summeSteps += DijkstraErmittlung(roboter);
+            }
+            Console.WriteLine(summeSteps);
+            gesProdukt *= summeSteps;
+        }
+
         WriteResultMap();
 
-
+        Console.WriteLine(gesProdukt);
         stopW.Stop();
         Console.WriteLine(stopW.Elapsed);
     }
 
-    private static void DijkstraErmittlung(long startKnoten)
+    private static int DijkstraErmittlung(long startKnoten)
     {
         var vorgaenger = new Dictionary<long, long>();
         vorgaenger.Add(startKnoten, -1);
@@ -104,7 +120,7 @@ public static class Solver
         var steps = PassendenShelterFinden(vorgaenger);
         Console.WriteLine($"Steps: {steps}");
 
-        var stopStr = "";
+        return steps;
     }
 
     private static int PassendenShelterFinden(Dictionary<long, long> vorgaenger)
@@ -120,6 +136,7 @@ public static class Solver
                 {
                     break;
                 }
+
                 vorgaengerKnoten = vorgaenger[vorgaengerKnoten];
                 if (vorgaengerKnoten > 0)
                 {
@@ -128,7 +145,8 @@ public static class Solver
                     steps++;
                 }
             } while (vorgaengerKnoten > 0 && !abbr);
-            if (vorgaengerKnoten==-1) return steps;
+
+            if (vorgaengerKnoten == -1) return steps;
         }
 
         return -1;
