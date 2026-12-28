@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.Contracts;
 using System.Dynamic;
 using System.IO.Hashing;
 using System.Security.Cryptography.X509Certificates;
@@ -47,13 +48,18 @@ public static class Solver
         _borderY = _inputRaw.Length;
         _borderX = _inputRaw.Select(row => row.Length).ToList().Max();
 
-        _borderX = 7;
-        _borderY = 7;
+        //_borderX = 13;
+        //_borderY = 7;
 
         FillInputMap();
         ErzeugeKanten();
         WriteResultMap();
-        DijkstraErmittlung(_roboter[0]);
+        foreach (var roboter in _roboter)
+        {
+            DijkstraErmittlung(roboter);
+        }
+        WriteResultMap();
+
 
         stopW.Stop();
         Console.WriteLine(stopW.Elapsed);
@@ -85,9 +91,9 @@ public static class Solver
             {
                 if (curDistanzSumme + kante.distanz < distanzZuStart[kante.pos])
                 {
-                    var vonKnoten = GetXYFromPos(curElem);
-                    var zuKnoten = GetXYFromPos(kante.pos);
-                    Console.WriteLine($"Von: {vonKnoten.x},{vonKnoten.y} -> {zuKnoten.x},{zuKnoten.y} ");
+                    //var vonKnoten = GetXYFromPos(curElem);
+                    //var zuKnoten = GetXYFromPos(kante.pos);
+                    //Console.WriteLine($"Von: {vonKnoten.x},{vonKnoten.y} -> {zuKnoten.x},{zuKnoten.y} ");
                     distanzZuStart[kante.pos] = curDistanzSumme + kante.distanz;
                     vorgaenger[kante.pos] = curElem;
                     elemDistanzListe.Enqueue(kante.pos, distanzZuStart[kante.pos]);
@@ -95,23 +101,37 @@ public static class Solver
             }
         }
 
-        int steps = 0;
-        long vorgaengerKnoten = _shelter[0];
-        do
-        {
-            vorgaengerKnoten = vorgaenger[vorgaengerKnoten];
-            if (vorgaengerKnoten > 0)
-            {
-                var knotenToPlot = GetXYFromPos(vorgaengerKnoten);
-                _map[knotenToPlot.x, knotenToPlot.y] = 'x';
-                steps++;
-            }
-        } while (vorgaengerKnoten > 0);
-
-        WriteResultMap();
-        Console.WriteLine(steps);
+        var steps = PassendenShelterFinden(vorgaenger);
+        Console.WriteLine($"Steps: {steps}");
 
         var stopStr = "";
+    }
+
+    private static int PassendenShelterFinden(Dictionary<long, long> vorgaenger)
+    {
+        foreach (var shelter in _shelter)
+        {
+            int steps = 0;
+            var abbr = false;
+            long vorgaengerKnoten = shelter;
+            do
+            {
+                if (!vorgaenger.ContainsKey(vorgaengerKnoten))
+                {
+                    break;
+                }
+                vorgaengerKnoten = vorgaenger[vorgaengerKnoten];
+                if (vorgaengerKnoten > 0)
+                {
+                    var knotenToPlot = GetXYFromPos(vorgaengerKnoten);
+                    _map[knotenToPlot.x, knotenToPlot.y] = 'x';
+                    steps++;
+                }
+            } while (vorgaengerKnoten > 0 && !abbr);
+            if (vorgaengerKnoten==-1) return steps;
+        }
+
+        return -1;
     }
 
     private static (int x, int y) GetXYFromPos(long kantePos)
