@@ -7,6 +7,8 @@ using Google.OrTools.Init;
 using Microsoft.VisualBasic;
 using Microsoft.VisualBasic.CompilerServices;
 using Google.OrTools.Sat;
+using SixLabors.ImageSharp.Drawing;
+using System.Linq;
 
 namespace AdventOfCode.Year_2026.Day9;
 
@@ -20,7 +22,7 @@ enum Anschluss
 
 public static class Solver
 {
-    const string InputFile = "Year_2026/inputs/day9_bsp.txt";
+    const string InputFile = "Year_2026/inputs/day9_1.txt";
     private static string[] _inputRaw;
     private static char[,] _map;
     private static int _borderX;
@@ -35,6 +37,9 @@ public static class Solver
 
     private static List<Anschluss> _alleAnschluesse =
         [Anschluss.Links, Anschluss.Rechts, Anschluss.Oben, Anschluss.Unten];
+
+    private static Dictionary<string, BoolVar> _kantenNameToVariable = new Dictionary<string, BoolVar>();
+
 
     public static void SolveIt_1stPart()
     {
@@ -212,10 +217,33 @@ public static class Solver
         WriteResultMap();
         TryToResolve();
         TryToSolveWithCPSAT();
-
+        WriteResultMap();
+        KostenErmitteln();
 
         stopW.Stop();
         Console.WriteLine(stopW.Elapsed);
+    }
+
+    private static void KostenErmitteln()
+    {
+        //Kosten ermitteln
+        checked
+        {
+            long kosten = 0;
+            for (int y = 1; y < _borderY - 1; y++)
+            {
+                for (int x = 1; x < _borderX - 1; x++)
+                {
+                    if (_pcbKosten.ContainsKey(_map[x, y]))
+                    {
+                        var faktor = 1 + (y - 1) + (x - 1) * 1000;
+                        kosten += faktor * _pcbKosten[_map[x, y]];
+                    }
+                }
+            }
+
+            Console.WriteLine(kosten);
+        }
     }
 
     private static void TryToSolveWithCPSAT()
@@ -233,6 +261,7 @@ public static class Solver
                     if (zielKnoten != -1)
                     {
                         var kante = model.NewBoolVar($"{curKnoten}_{zielKnoten}");
+                        _kantenNameToVariable.Add($"{curKnoten}_{zielKnoten}", kante);
                         circuit.AddArc(curKnoten, zielKnoten, kante);
                         Console.WriteLine($"{curKnoten}_{zielKnoten}");
                     }
@@ -242,7 +271,71 @@ public static class Solver
 
         var solver = new CpSolver();
         var result = solver.Solve(model);
+
+        WriteResultToMap(solver);
+
         Console.WriteLine(result);
+    }
+
+    private static void WriteResultToMap(CpSolver solver)
+    {
+        for (int y = 1; y < _borderY - 1; y++)
+        {
+            for (int x = 1; x < _borderX - 1; x++)
+            {
+                var loesungskantenLst = new List<Anschluss>();
+                foreach (var anschluss in _alleAnschluesse)
+                {
+                    if (IsKanteInLoesung(x, y, anschluss, solver)) loesungskantenLst.Add(anschluss);
+                }
+
+                foreach (var tmpConfig in _anschlussConfig)
+                {
+                    var inters = tmpConfig.Value.Intersect(loesungskantenLst);
+                    if (inters.Count() == 2)
+                    {
+                        _map[x, y] = tmpConfig.Key;
+                    }
+                }
+            }
+        }
+    }
+
+    private static bool IsKanteInLoesung(int x, int y, Anschluss anschluss, CpSolver solver)
+    {
+        int zielKnoten;
+        var curKnoten = (y - 1) * _dimX + x - 1;
+        switch (anschluss)
+        {
+            case Anschluss.Links:
+                if (x == 1) return false;
+                zielKnoten = (y - 1) * _dimX + x - 2;
+                break;
+            case Anschluss.Rechts:
+                if (x == _dimX) return false;
+                zielKnoten = (y - 1) * _dimX + x;
+                break;
+            case Anschluss.Oben:
+                if (y == 1) return false;
+                zielKnoten = (y - 2) * _dimX + x - 1;
+                break;
+            case Anschluss.Unten:
+                if (y == _dimY) return false;
+                zielKnoten = (y) * _dimX + x - 1;
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(anschluss), anschluss, null);
+        }
+
+        //jede Kante ist in beide richtungen drin, daher reicht diese einfache Abfrage
+        if (_kantenNameToVariable.ContainsKey($"{curKnoten}_{zielKnoten}"))
+        {
+            var kante = _kantenNameToVariable[$"{curKnoten}_{zielKnoten}"];
+            var kanteRevers = _kantenNameToVariable[$"{zielKnoten}_{curKnoten}"];
+            return (solver.BooleanValue(kante) || solver.BooleanValue(kanteRevers));
+        }
+
+        return false;
     }
 
     private static int GetZielKnoten(int x, int y, char elem, Anschluss anschluss)
@@ -291,7 +384,7 @@ public static class Solver
                 case Anschluss.Unten:
                     var elemUnten = _map[x, y + 1];
                     var configUnten = _anschlussConfig[elemUnten];
-                    if (elemUnten == '.' || configUnten.Contains(Anschluss.Oben))  return (y) * _dimX + x - 1;
+                    if (elemUnten == '.' || configUnten.Contains(Anschluss.Oben)) return (y) * _dimX + x - 1;
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(anschluss), anschluss, null);
