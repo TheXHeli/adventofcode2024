@@ -1,0 +1,215 @@
+using System.Diagnostics;
+using System.Dynamic;
+using System.IO.Hashing;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.RegularExpressions;
+using Google.OrTools.Init;
+using Microsoft.VisualBasic;
+using Microsoft.VisualBasic.CompilerServices;
+using Google.OrTools.Sat;
+using SixLabors.ImageSharp.Drawing;
+using System.Linq;
+
+namespace AdventOfCode.Year_2026.Day10;
+
+enum Anschluss
+{
+    Links,
+    Rechts,
+    Oben,
+    Unten
+}
+
+public static class Solver
+{
+    const string InputFile = "Year_2026/inputs/day10_bsp.txt";
+    private static string[] _inputRaw;
+    private static char[,] _map;
+    private static int _borderX;
+    private static int _borderY;
+
+    private static List<long> _knoten = [];
+    private static List<long> _roboter = [];
+    private static List<long> _shelter = [];
+
+    private static readonly List<Anschluss> AlleAnschluesse =
+        [Anschluss.Links, Anschluss.Rechts, Anschluss.Oben, Anschluss.Unten];
+
+    //key = Startknoten, List -> Liste aller Zielknoten mit entsprechendem gewicht (hier erstmal immer 1)
+    private static Dictionary<long, List<(long pos, int distanz)>> _kanten = new Dictionary<long, List<(long, int)>>();
+
+    public static void SolveIt_1stPart()
+    {
+        var stopW = new Stopwatch();
+        stopW.Start();
+        long gesCnt = 0;
+        _inputRaw = File.ReadAllLines(InputFile);
+        _borderY = _inputRaw.Length;
+        _borderX = _inputRaw.Select(row => row.Length).ToList().Max();
+
+        _borderX = 7;
+        _borderY = 7;
+
+        FillInputMap();
+        ErzeugeKanten();
+        WriteResultMap();
+        DijkstraErmittlung(_roboter[0]);
+
+        stopW.Stop();
+        Console.WriteLine(stopW.Elapsed);
+    }
+
+    private static void DijkstraErmittlung(long startKnoten)
+    {
+        var vorgaenger = new Dictionary<long, long>();
+        vorgaenger.Add(startKnoten, -1);
+
+        var distanzZuStart = new Dictionary<long, int>();
+        _knoten = _kanten.Select(a => a.Key).ToList();
+        foreach (var kante in _kanten)
+        {
+            distanzZuStart.Add(kante.Key, int.MaxValue);
+        }
+
+        distanzZuStart[startKnoten] = 0;
+
+
+        //elemposition, distanzsumme!
+        var elemDistanzListe = new PriorityQueue<long, int>();
+        elemDistanzListe.Enqueue(startKnoten, 0);
+
+        while (elemDistanzListe.TryDequeue(out var curElem, out int curDistanzSumme))
+        {
+            if (curDistanzSumme > distanzZuStart[curElem]) continue; // veralteter Eintrag (Zwischenergebnis zu hoch)
+            foreach (var kante in _kanten[curElem])
+            {
+                if (curDistanzSumme + kante.distanz < distanzZuStart[kante.pos])
+                {
+                    var vonKnoten = GetXYFromPos(curElem);
+                    var zuKnoten = GetXYFromPos(kante.pos);
+                    Console.WriteLine($"Von: {vonKnoten.x},{vonKnoten.y} -> {zuKnoten.x},{zuKnoten.y} ");
+                    distanzZuStart[kante.pos] = curDistanzSumme + kante.distanz;
+                    vorgaenger[kante.pos] = curElem;
+                    elemDistanzListe.Enqueue(kante.pos, distanzZuStart[kante.pos]);
+                }
+            }
+        }
+
+        int steps = 0;
+        long vorgaengerKnoten = _shelter[0];
+        do
+        {
+            vorgaengerKnoten = vorgaenger[vorgaengerKnoten];
+            if (vorgaengerKnoten > 0)
+            {
+                var knotenToPlot = GetXYFromPos(vorgaengerKnoten);
+                _map[knotenToPlot.x, knotenToPlot.y] = 'x';
+                steps++;
+            }
+        } while (vorgaengerKnoten > 0);
+
+        WriteResultMap();
+        Console.WriteLine(steps);
+
+        var stopStr = "";
+    }
+
+    private static (int x, int y) GetXYFromPos(long kantePos)
+    {
+        var x = (int)kantePos % _borderX;
+        var y = (int)kantePos / _borderX;
+        return (x, y);
+    }
+
+    private static void ErzeugeKanten()
+    {
+        for (int y = 0; y < _borderY; y++)
+        {
+            for (int x = 0; x < _borderX; x++)
+            {
+                var curKnoten = y * _borderX + x;
+                var curElem = _map[x, y];
+                if (curElem == '@') _roboter.Add(curKnoten);
+                if (curElem == 'S') _shelter.Add(curKnoten);
+
+                foreach (var anschluss in AlleAnschluesse)
+                {
+                    var zielKnoten = GetZielKnoten(x, y, curElem, anschluss);
+                    if (zielKnoten != -1)
+                    {
+                        if (!_kanten.ContainsKey(curKnoten)) _kanten.Add(curKnoten, []);
+                        _kanten[curKnoten].Add((zielKnoten, 1));
+                        Console.WriteLine($"{curKnoten}_{zielKnoten}");
+                    }
+                }
+            }
+        }
+    }
+
+    private static int GetZielKnoten(int x, int y, char curElem, Anschluss anschluss)
+    {
+        if (curElem == '#') return -1;
+        if (curElem == '\0') return -1;
+        switch (anschluss)
+        {
+            case Anschluss.Links:
+                if (_map[x - 1, y] == '#') return -1;
+                return y * _borderX + x - 1;
+                break;
+            case Anschluss.Rechts:
+                if (_map[x + 1, y] == '#') return -1;
+                return y * _borderX + x + 1;
+                break;
+            case Anschluss.Oben:
+                if (_map[x, y - 1] == '#') return -1;
+                return (y - 1) * _borderX + x;
+                break;
+            case Anschluss.Unten:
+                if (_map[x, y + 1] == '#') return -1;
+                return (y + 1) * _borderX + x;
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(anschluss), anschluss, null);
+        }
+
+        return -1;
+    }
+
+    public static void SolveIt_2ndPart()
+    {
+        var stopW = new Stopwatch();
+        stopW.Start();
+        long gesCnt = 0;
+        _inputRaw = File.ReadAllLines(InputFile);
+
+        stopW.Stop();
+        Console.WriteLine(stopW.Elapsed);
+    }
+
+    private static void FillInputMap()
+    {
+        _map = new char[_borderX, _borderY];
+        for (var y = 0; y < _borderY; y++)
+        {
+            for (var x = 0; x < _borderX; x++)
+            {
+                if (_inputRaw[y].Length > x) _map[x, y] = _inputRaw[y][x];
+            }
+        }
+    }
+
+    private static void WriteResultMap()
+    {
+        var resultCnt = 0;
+        for (int y = 0; y < _map.GetLength(1); y++)
+        {
+            var newLineStr = "";
+            for (int x = 0; x < _map.GetLength(0); x++)
+            {
+                newLineStr += _map[x, y];
+            }
+
+            Console.WriteLine(newLineStr);
+        }
+    }
+}
