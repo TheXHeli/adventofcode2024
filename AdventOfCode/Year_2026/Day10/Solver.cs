@@ -254,6 +254,8 @@ public static class Solver
             }
         }
 
+        Console.WriteLine("Besuchte Knoten: " + distanzZuStart.Count);
+        Console.WriteLine("Noch offene Elemente in Queue: " + elemDistanzListe.Count);
         //Vorgaenger rückverfolgen, Knotenanzahl = Lösung
         int steps = 0;
         var vorgaengerKnoten = shelterKnoten;
