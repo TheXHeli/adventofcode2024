@@ -23,7 +23,7 @@ enum Anschluss
 
 public static class Solver
 {
-    const string InputFile = "Year_2026/inputs/day10_bsp.txt";
+    const string InputFile = "Year_2026/inputs/day10_1.txt";
     private static string[] _inputRaw;
     private static char[,] _map;
     private static int _borderX;
