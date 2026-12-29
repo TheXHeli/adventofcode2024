@@ -92,19 +92,22 @@ public static class Solver
         foreach (var bereich in bereiche)
         {
             FillInputMapFuerBereich(bereich);
+            FillRoboterUndShelterPositionen();
             WriteResultMap();
-            ErzeugeKanten();
-            foreach (var roboter in _roboter)
-            {
-                var steps = DijkstraErmittlung(roboter);
-                Console.WriteLine(steps);
-            }
+            var roboterKnoten = GetKnotenFromList(_roboter);
+            var shelterKnoten = GetKnotenFromList(_shelter);
+            var steps = DijkstraErmittlungSonderversion(roboterKnoten, shelterKnoten);
             WriteResultMap();
             break;
         }
 
         stopW.Stop();
         Console.WriteLine(stopW.Elapsed);
+    }
+
+    private static string GetKnotenFromList(List<long> knoten)
+    {
+        return string.Join("_", knoten);
     }
 
     private static void FillInputMapFuerBereich((int starty, int endeY) bereich)
@@ -188,6 +191,180 @@ public static class Solver
         return steps;
     }
 
+    /// <summary>
+    /// Idee: Nicht die Punkte des Labyrinths sind Kanten und die möglichen Wege Kanten (gesamte Karte wurde bisher vorermittelt,
+    /// Sondern: Jede Konstellation ALLER Roboter einer Karte bilden einen Knoten, ebenso die Shelter zusammen, daher ist die ID jetzt string (Positionen mit _ separiert)
+    /// Da nicht jede denkbarer Kombination vorab gebildet werden wird, statt bisher die verbundenen Knoten aus der Kantenliste zu nehmen, die neuen Knoten ermittelt,
+    /// indem bei jedem Knoten in die vier Richtungen ein neuer Knoten (also die Kombinationen der neuen Positionen) ermittelt wird und entsprechend dann in die Queue gelegt wird
+    /// falls zu diesem "neuen" Knoten (kann auch ein vorhandener sein) die Distanz geprüft wird, Distanz ist immer 1, Distanz wird hier nicht mehr an den Kanten mitgeführt sondern immer
+    /// mit 1 festgelegt
+    /// </summary>
+    /// <param name="startKnoten"></param>
+    /// <returns></returns>
+    private static int DijkstraErmittlungSonderversion(string startKnoten, string shelterKnoten)
+    {
+        var vorgaenger = new Dictionary<string, string>();
+        vorgaenger.Add(startKnoten, "");
+
+        var distanzZuStart = new Dictionary<string, int>();
+        /*_knoten = _kanten.Select(a => a.Key).ToList();
+        foreach (var kante in _kanten)
+        {
+            distanzZuStart.Add(kante.Key, int.MaxValue);
+        }*/
+        distanzZuStart[startKnoten] = 0;
+
+
+        //elemposition, distanzsumme!
+        var elemDistanzListe = new PriorityQueue<string, int>();
+        elemDistanzListe.Enqueue(startKnoten, 0);
+
+        var abbr = false;
+        while (elemDistanzListe.TryDequeue(out var curElem, out int curDistanzSumme) && !abbr)
+        {
+            if (curDistanzSumme > distanzZuStart[curElem]) continue; // veralteter Eintrag (Zwischenergebnis zu hoch)
+            var knotenListe = CalculateKnotenListeFromCurPosition(curElem);
+            foreach (var knoten in knotenListe)
+            {
+                //ersetzt die eigentlich in vordefinierten Netzen initial als unendlich vorbelegten Distanzen
+                if (!distanzZuStart.ContainsKey(knoten)) distanzZuStart[knoten] = int.MaxValue;
+                if (curDistanzSumme + 1 < distanzZuStart[knoten])
+                {
+                    //var vonKnoten = GetXYFromPos(curElem);
+                    //var zuKnoten = GetXYFromPos(kante.pos);
+                    //Console.WriteLine($"Von: {vonKnoten.x},{vonKnoten.y} -> {zuKnoten.x},{zuKnoten.y} ");
+                    distanzZuStart[knoten] = curDistanzSumme + 1;
+                    vorgaenger[knoten] = curElem;
+                    elemDistanzListe.Enqueue(knoten, distanzZuStart[knoten]);
+                    if (knoten == shelterKnoten)
+                    {
+                        abbr = true;
+                    }
+                }
+            }
+        }
+
+        //Vorgaenger rückverfolgen, Knotenanzahl = Lösung
+        int steps = 0;
+        var vorgaengerKnoten = shelterKnoten;
+        do
+        {
+            vorgaengerKnoten = vorgaenger[vorgaengerKnoten];
+            if (vorgaengerKnoten != "")
+            {
+                //Plot muss dann für jeden der Knoten gemacht werden
+                //var knotenToPlot = GetXYFromPos(vorgaengerKnoten);
+                //_map[knotenToPlot.x, knotenToPlot.y] = 'o';
+                steps++;
+            }
+        } while (vorgaengerKnoten != "");
+
+        Console.WriteLine($"Steps: {steps}");
+
+        return steps;
+    }
+
+    private static List<string> CalculateKnotenListeFromCurPosition(string knoten)
+    {
+        var retval = new List<string>();
+        var listeEinzelPositionen = GetEinzelpostionenFromKnoten(knoten);
+
+        foreach (var anschluss in AlleAnschluesse)
+        {
+            switch (anschluss)
+            {
+                case Anschluss.Links:
+                    var neuePositionen = new List<long>();
+                    foreach (var einzelPos in listeEinzelPositionen)
+                    {
+                        if (_map[einzelPos.x - 1, einzelPos.y] != '#')
+                        {
+                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x - 1);
+                        }
+                        else
+                        {
+                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x);
+                        }
+                    }
+
+                    //nur vom Urpsrungsknoten abweichende Knoten aufnehmen: 
+                    var knotenToAdd = GetKnotenFromList(neuePositionen);
+                    if (knotenToAdd != knoten) retval.Add(knotenToAdd);
+                    break;
+                case Anschluss.Rechts:
+                    neuePositionen = new List<long>();
+                    foreach (var einzelPos in listeEinzelPositionen)
+                    {
+                        if (_map[einzelPos.x + 1, einzelPos.y] != '#')
+                        {
+                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x + 1);
+                        }
+                        else
+                        {
+                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x);
+                        }
+                    }
+
+                    //nur vom Urpsrungsknoten abweichende Knoten aufnehmen: 
+                    knotenToAdd = GetKnotenFromList(neuePositionen);
+                    if (knotenToAdd != knoten) retval.Add(knotenToAdd);
+                    break;
+                case Anschluss.Oben:
+                    neuePositionen = new List<long>();
+                    foreach (var einzelPos in listeEinzelPositionen)
+                    {
+                        if (_map[einzelPos.x, einzelPos.y - 1] != '#')
+                        {
+                            neuePositionen.Add((einzelPos.y - 1) * _borderX + einzelPos.x);
+                        }
+                        else
+                        {
+                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x);
+                        }
+                    }
+
+                    //nur vom Urpsrungsknoten abweichende Knoten aufnehmen: 
+                    knotenToAdd = GetKnotenFromList(neuePositionen);
+                    if (knotenToAdd != knoten) retval.Add(knotenToAdd);
+                    break;
+                case Anschluss.Unten:
+                    neuePositionen = new List<long>();
+                    foreach (var einzelPos in listeEinzelPositionen)
+                    {
+                        if (_map[einzelPos.x, einzelPos.y + 1] != '#')
+                        {
+                            neuePositionen.Add((einzelPos.y + 1) * _borderX + einzelPos.x);
+                        }
+                        else
+                        {
+                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x);
+                        }
+                    }
+
+                    //nur vom Urpsrungsknoten abweichende Knoten aufnehmen: 
+                    knotenToAdd = GetKnotenFromList(neuePositionen);
+                    if (knotenToAdd != knoten) retval.Add(knotenToAdd);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException();
+            }
+        }
+
+        return retval;
+    }
+
+    private static List<(int x, int y)> GetEinzelpostionenFromKnoten(string knoten)
+    {
+        var retval = new List<(int x, int y)>();
+        var tmpList = knoten.Split("_").Select(long.Parse).ToList();
+        foreach (var kodiertePostion in tmpList)
+        {
+            retval.Add(GetXYFromPos(kodiertePostion));
+        }
+
+        return retval;
+    }
+
     private static int PassendenShelterFinden(Dictionary<long, long> vorgaenger)
     {
         foreach (var shelter in _shelter)
@@ -245,6 +422,20 @@ public static class Solver
                         Console.WriteLine($"{curKnoten}_{zielKnoten}");
                     }
                 }
+            }
+        }
+    }
+
+    private static void FillRoboterUndShelterPositionen()
+    {
+        for (int y = 0; y < _borderY; y++)
+        {
+            for (int x = 0; x < _borderX; x++)
+            {
+                var curKnoten = y * _borderX + x;
+                var curElem = _map[x, y];
+                if (curElem == '@') _roboter.Add(curKnoten);
+                if (curElem == 'S') _shelter.Add(curKnoten);
             }
         }
     }
