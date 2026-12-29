@@ -23,7 +23,7 @@ enum Anschluss
 
 public static class Solver
 {
-    const string InputFile = "Year_2026/inputs/day10_bsp.txt";
+    const string InputFile = "Year_2026/inputs/day10_1.txt";
     private static string[] _inputRaw;
     private static char[,] _map;
     private static int _borderX;
@@ -86,7 +86,7 @@ public static class Solver
     {
         var stopW = new Stopwatch();
         stopW.Start();
-        long gesCnt = 0;
+        long gesCnt = 1;
         _inputRaw = File.ReadAllLines(InputFile);
         var bereiche = GetBereiche();
         foreach (var bereich in bereiche)
@@ -97,11 +97,11 @@ public static class Solver
             var roboterKnoten = GetKnotenFromList(_roboter);
             var shelterKnoten = GetKnotenFromList(_shelter);
             var steps = DijkstraErmittlungSonderversion(roboterKnoten, shelterKnoten);
-            WriteResultMap();
-            break;
+            gesCnt *= steps;
         }
 
         stopW.Stop();
+        Console.WriteLine("Ergebnis: " + gesCnt);
         Console.WriteLine(stopW.Elapsed);
     }
 
@@ -145,6 +145,7 @@ public static class Solver
             }
         }
 
+        retVal.Add((startY, _inputRaw.Length));
         return retVal;
     }
 
@@ -428,6 +429,8 @@ public static class Solver
 
     private static void FillRoboterUndShelterPositionen()
     {
+        _roboter = [];
+        _shelter = [];
         for (int y = 0; y < _borderY; y++)
         {
             for (int x = 0; x < _borderX; x++)
