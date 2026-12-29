@@ -23,7 +23,7 @@ enum Anschluss
 
 public static class Solver
 {
-    const string InputFile = "Year_2026/inputs/day10_1.txt";
+    const string InputFile = "Year_2026/inputs/day10_bsp.txt";
     private static string[] _inputRaw;
     private static char[,] _map;
     private static int _borderX;
@@ -32,6 +32,8 @@ public static class Solver
     private static List<long> _knoten = [];
     private static List<long> _roboter = [];
     private static List<long> _shelter = [];
+    private static List<int> _deltaX = [];
+    private static List<int> _dimX = [];
 
     private static readonly List<Anschluss> AlleAnschluesse =
         [Anschluss.Links, Anschluss.Rechts, Anschluss.Oben, Anschluss.Unten];
@@ -214,6 +216,7 @@ public static class Solver
             distanzZuStart.Add(kante.Key, int.MaxValue);
         }*/
         distanzZuStart[startKnoten] = 0;
+        var maxDistanz = 0;
 
 
         //elemposition, distanzsumme!
@@ -234,6 +237,12 @@ public static class Solver
                     //var vonKnoten = GetXYFromPos(curElem);
                     //var zuKnoten = GetXYFromPos(kante.pos);
                     //Console.WriteLine($"Von: {vonKnoten.x},{vonKnoten.y} -> {zuKnoten.x},{zuKnoten.y} ");
+                    if (maxDistanz < curDistanzSumme && curDistanzSumme < 100000)
+                    {
+                        maxDistanz = curDistanzSumme;
+                        Console.WriteLine(maxDistanz);
+                    }
+
                     distanzZuStart[knoten] = curDistanzSumme + 1;
                     vorgaenger[knoten] = curElem;
                     elemDistanzListe.Enqueue(knoten, distanzZuStart[knoten]);
@@ -268,7 +277,7 @@ public static class Solver
     private static List<string> CalculateKnotenListeFromCurPosition(string knoten)
     {
         var retval = new List<string>();
-        var listeEinzelPositionen = GetEinzelpostionenFromKnoten(knoten);
+        var listeEinzelPositionen = GetEinzelpostionenFromKnotenSplittedVersion(knoten);
 
         foreach (var anschluss in AlleAnschluesse)
         {
@@ -276,15 +285,19 @@ public static class Solver
             {
                 case Anschluss.Links:
                     var neuePositionen = new List<long>();
-                    foreach (var einzelPos in listeEinzelPositionen)
+                    for (int i = 0; i < listeEinzelPositionen.Count; i++)
                     {
-                        if (_map[einzelPos.x - 1, einzelPos.y] != '#')
+                        var einzelPos = listeEinzelPositionen[i];
+                        var suchPosition = listeEinzelPositionen[i];
+                        suchPosition.x += _deltaX[i];
+                        suchPosition.y += 1;
+                        if (_map[suchPosition.x - 1, suchPosition.y] != '#')
                         {
-                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x - 1);
+                            neuePositionen.Add(einzelPos.y * _dimX[i] + einzelPos.x - 1);
                         }
                         else
                         {
-                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x);
+                            neuePositionen.Add(einzelPos.y * _dimX[i] + einzelPos.x);
                         }
                     }
 
@@ -294,15 +307,19 @@ public static class Solver
                     break;
                 case Anschluss.Rechts:
                     neuePositionen = new List<long>();
-                    foreach (var einzelPos in listeEinzelPositionen)
+                    for (int i = 0; i < listeEinzelPositionen.Count; i++)
                     {
-                        if (_map[einzelPos.x + 1, einzelPos.y] != '#')
+                        var einzelPos = listeEinzelPositionen[i];
+                        var suchPosition = listeEinzelPositionen[i];
+                        suchPosition.x += _deltaX[i];
+                        suchPosition.y += 1;
+                        if (_map[suchPosition.x + 1, suchPosition.y] != '#')
                         {
-                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x + 1);
+                            neuePositionen.Add(einzelPos.y * _dimX[i] + einzelPos.x + 1);
                         }
                         else
                         {
-                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x);
+                            neuePositionen.Add(einzelPos.y * _dimX[i] + einzelPos.x);
                         }
                     }
 
@@ -312,15 +329,19 @@ public static class Solver
                     break;
                 case Anschluss.Oben:
                     neuePositionen = new List<long>();
-                    foreach (var einzelPos in listeEinzelPositionen)
+                    for (int i = 0; i < listeEinzelPositionen.Count; i++)
                     {
-                        if (_map[einzelPos.x, einzelPos.y - 1] != '#')
+                        var einzelPos = listeEinzelPositionen[i];
+                        var suchPosition = listeEinzelPositionen[i];
+                        suchPosition.x += _deltaX[i];
+                        suchPosition.y += 1;
+                        if (_map[suchPosition.x, suchPosition.y - 1] != '#')
                         {
-                            neuePositionen.Add((einzelPos.y - 1) * _borderX + einzelPos.x);
+                            neuePositionen.Add((einzelPos.y - 1) * _dimX[i] + einzelPos.x);
                         }
                         else
                         {
-                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x);
+                            neuePositionen.Add(einzelPos.y * _dimX[i] + einzelPos.x);
                         }
                     }
 
@@ -330,15 +351,19 @@ public static class Solver
                     break;
                 case Anschluss.Unten:
                     neuePositionen = new List<long>();
-                    foreach (var einzelPos in listeEinzelPositionen)
+                    for (int i = 0; i < listeEinzelPositionen.Count; i++)
                     {
-                        if (_map[einzelPos.x, einzelPos.y + 1] != '#')
+                        var einzelPos = listeEinzelPositionen[i];
+                        var suchPosition = listeEinzelPositionen[i];
+                        suchPosition.x += _deltaX[i];
+                        suchPosition.y += 1;
+                        if (_map[suchPosition.x, suchPosition.y + 1] != '#')
                         {
-                            neuePositionen.Add((einzelPos.y + 1) * _borderX + einzelPos.x);
+                            neuePositionen.Add((einzelPos.y + 1) * _dimX[i] + einzelPos.x);
                         }
                         else
                         {
-                            neuePositionen.Add(einzelPos.y * _borderX + einzelPos.x);
+                            neuePositionen.Add(einzelPos.y * _dimX[i] + einzelPos.x);
                         }
                     }
 
@@ -361,6 +386,18 @@ public static class Solver
         foreach (var kodiertePostion in tmpList)
         {
             retval.Add(GetXYFromPos(kodiertePostion));
+        }
+
+        return retval;
+    }
+
+    private static List<(int x, int y)> GetEinzelpostionenFromKnotenSplittedVersion(string knoten)
+    {
+        var retval = new List<(int x, int y)>();
+        var tmpList = knoten.Split("_").Select(long.Parse).ToList();
+        for (int i = 0; i < tmpList.Count; i++)
+        {
+            retval.Add(GetXYFromPosSplittedVersion(tmpList[i], i));
         }
 
         return retval;
@@ -402,6 +439,13 @@ public static class Solver
         return (x, y);
     }
 
+    private static (int x, int y) GetXYFromPosSplittedVersion(long kantePos, int idx)
+    {
+        var x = (int)kantePos % _dimX[idx];
+        var y = (int)kantePos / _dimX[idx];
+        return (x, y);
+    }
+
     private static void ErzeugeKanten()
     {
         for (int y = 0; y < _borderY; y++)
@@ -429,17 +473,39 @@ public static class Solver
 
     private static void FillRoboterUndShelterPositionen()
     {
+        List<(int x, int y)> roboterTemp = [];
+        List<(int x, int y)> shelterTemp = [];
         _roboter = [];
         _shelter = [];
+        _deltaX = [];
+        _dimX = [];
         for (int y = 0; y < _borderY; y++)
         {
             for (int x = 0; x < _borderX; x++)
             {
                 var curKnoten = y * _borderX + x;
                 var curElem = _map[x, y];
-                if (curElem == '@') _roboter.Add(curKnoten);
-                if (curElem == 'S') _shelter.Add(curKnoten);
+                if (curElem == '@') roboterTemp.Add((x, y));
+                if (curElem == 'S') shelterTemp.Add((x, y));
             }
+        }
+
+        for (int i = 0; i < roboterTemp.Count; i++)
+        {
+            _deltaX.Add(roboterTemp[i].x);
+            _roboter.Add(0);
+        }
+
+        for (int i = 1; i < _deltaX.Count; i++)
+        {
+            _dimX.Add(_deltaX[i] - _deltaX[i - 1] - 1);
+        }
+
+        _dimX.Add(_borderX - _deltaX[^1] - 1);
+
+        for (int i = 0; i < _dimX.Count; i++)
+        {
+            _shelter.Add((shelterTemp[i].y - 1) * _dimX[i] + shelterTemp[i].x - _deltaX[i]);
         }
     }
 
