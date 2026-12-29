@@ -23,7 +23,7 @@ enum Anschluss
 
 public static class Solver
 {
-    const string InputFile = "Year_2026/inputs/day10_1.txt";
+    const string InputFile = "Year_2026/inputs/day10_bsp.txt";
     private static string[] _inputRaw;
     private static char[,] _map;
     private static int _borderX;
@@ -62,7 +62,7 @@ public static class Solver
             yBereichRoboterZuordnung[roboterPos.y].Add(roboter);
         }
 
-        
+
         foreach (var bereich in yBereichRoboterZuordnung)
         {
             var summeSteps = 0;
@@ -70,6 +70,7 @@ public static class Solver
             {
                 summeSteps += DijkstraErmittlung(roboter);
             }
+
             Console.WriteLine(summeSteps);
             gesProdukt *= summeSteps;
         }
@@ -80,6 +81,70 @@ public static class Solver
         stopW.Stop();
         Console.WriteLine(stopW.Elapsed);
     }
+
+    public static void SolveIt_2ndPart()
+    {
+        var stopW = new Stopwatch();
+        stopW.Start();
+        long gesCnt = 0;
+        _inputRaw = File.ReadAllLines(InputFile);
+        var bereiche = GetBereiche();
+        foreach (var bereich in bereiche)
+        {
+            FillInputMapFuerBereich(bereich);
+            WriteResultMap();
+            ErzeugeKanten();
+            foreach (var roboter in _roboter)
+            {
+                var steps = DijkstraErmittlung(roboter);
+                Console.WriteLine(steps);
+            }
+            WriteResultMap();
+            break;
+        }
+
+        stopW.Stop();
+        Console.WriteLine(stopW.Elapsed);
+    }
+
+    private static void FillInputMapFuerBereich((int starty, int endeY) bereich)
+    {
+        _borderY = bereich.endeY - bereich.starty;
+        _borderX = _inputRaw[bereich.starty].Length;
+
+        _map = new char[_borderX, _borderY];
+        for (var y = 0; y < _borderY; y++)
+        {
+            for (var x = 0; x < _borderX; x++)
+            {
+                _map[x, y] = _inputRaw[y + bereich.starty][x];
+            }
+        }
+    }
+
+    private static List<(int starty, int endeY)> GetBereiche()
+    {
+        var retVal = new List<(int starty, int endeY)>();
+        var startY = -1;
+        for (int i = 0; i < _inputRaw.Length; i++)
+        {
+            if ((_inputRaw[i].Length > 0) && (_inputRaw[i][0] == '#'))
+            {
+                if (startY == -1) startY = i;
+            }
+            else if (_inputRaw[i].Length == 0)
+            {
+                if (startY != -1)
+                {
+                    retVal.Add((startY, i));
+                    startY = -1;
+                }
+            }
+        }
+
+        return retVal;
+    }
+
 
     private static int DijkstraErmittlung(long startKnoten)
     {
@@ -141,7 +206,7 @@ public static class Solver
                 if (vorgaengerKnoten > 0)
                 {
                     var knotenToPlot = GetXYFromPos(vorgaengerKnoten);
-                    _map[knotenToPlot.x, knotenToPlot.y] = 'x';
+                    _map[knotenToPlot.x, knotenToPlot.y] = 'o';
                     steps++;
                 }
             } while (vorgaengerKnoten > 0 && !abbr);
@@ -213,16 +278,6 @@ public static class Solver
         return -1;
     }
 
-    public static void SolveIt_2ndPart()
-    {
-        var stopW = new Stopwatch();
-        stopW.Start();
-        long gesCnt = 0;
-        _inputRaw = File.ReadAllLines(InputFile);
-
-        stopW.Stop();
-        Console.WriteLine(stopW.Elapsed);
-    }
 
     private static void FillInputMap()
     {
