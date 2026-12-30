@@ -81,7 +81,40 @@ public static class Solver
     {
         //var tmpRangeItem = new RangeItem { Min = 30, Max = 100 };
         var tmpRangeItem = new RangeItem { Min = 90, Max = 95 };
+        //var tmpRangeItem = new RangeItem { Min = 95, Max = 115 };
+        //var tmpRangeItem = new RangeItem { Min = 105, Max = 115 };
         var inputRangeArr = CalculateInputsForSingleOutputRangeVersion(tmpRangeItem, _befehle[0]);
+        var mergedRanges = MergeArrayOfRanges(inputRangeArr);
+    }
+
+    private static List<RangeItem> MergeArrayOfRanges(List<RangeItem> inputRangeArr)
+    {
+        if (inputRangeArr.Count == 0) return [];
+        var retVal = new List<RangeItem>();
+        var elemDistanzListe = new PriorityQueue<RangeItem, long>();
+        foreach (var tmpEntry in inputRangeArr)
+        {
+            elemDistanzListe.Enqueue(tmpEntry, tmpEntry.Min);
+        }
+
+        RangeItem lastRangeItem = elemDistanzListe.Dequeue();
+        while (elemDistanzListe.TryDequeue(out var nextRangeItem, out long curMinValue))
+        {
+            // 0-100 & 101-444
+            //+1, damit auch nebeneinandere liegende Bereiche gemerged werden
+            if (nextRangeItem.Min <= lastRangeItem.Max + 1)
+            {
+                lastRangeItem = new RangeItem { Min = lastRangeItem.Min, Max = nextRangeItem.Max };
+            }
+            else
+            {
+                retVal.Add(lastRangeItem);
+                lastRangeItem = nextRangeItem;
+            }
+        }
+        retVal.Add(lastRangeItem);
+
+        return retVal;
     }
 
     private static List<RangeItem> CalculateInputsForSingleOutputRangeVersion(RangeItem outputRange,
@@ -94,44 +127,60 @@ public static class Solver
         }
         else
         {
-            //acc = 4769 - acc if acc < 2385
-            /*if (befehl.bedingungTyp == BedingungTyp.Kleiner)
+            //acc = acc + -10 if acc < 100
+            if (befehl.bedingungsTyp == BedingungTyp.Kleiner)
             {
-                var berechneterInput = CalcInputIgnoreBedingung(output, befehl.befehlsTyp, befehl.valuecalc);
-                if (berechneterInput < befehl.valuebed)
+                var berechneterInput =
+                    CalcInputIgnoreBedingungRangeVersion(outputRange, befehl.befehlsTyp, befehl.valuecalc);
+                if (berechneterInput.Max >=
+                    befehl.valuebed) //Bei kleiner darf das input(max) nicht über dem < Wert sein
+                {
+                    berechneterInput.Max = befehl.valuebed - 1;
+                }
+
+                //Falls Max Min überholt wäre das nicht mehr gültig, Min wurde ja vorher sauber berechnet
+                if (berechneterInput.Min <= berechneterInput.Max)
                 {
                     retVal.Add(berechneterInput);
                 }
 
-                if (output >= befehl.valuebed)
+                //jetzt noch den Range unter befehl.valuebed direk ins ergebnis aufnehmen (an der Bedinung vorbeileiten)
+                var tmpRangeItem = new RangeItem { Min = outputRange.Min, Max = outputRange.Max };
+                if (tmpRangeItem.Min < befehl.valuebed)
                 {
-                    retVal.Add(output);
+                    tmpRangeItem.Min = befehl.valuebed;
                 }
-            }*/
 
-            //acc = acc + 1 if acc > 2380
-            //in 2380 -> out 2380
-            //in 2381 -> out 2382
-            //in n.e. -> out 2381  ? -> Sackgasse evtl. abbruch des Versuches in diesem Strang (für diesen Output)
+                if (tmpRangeItem.Min <= tmpRangeItem.Max)
+                {
+                    retVal.Add(tmpRangeItem);
+                }
+            }
+
+            //fertig:
             if (befehl.bedingungsTyp == BedingungTyp.Grosser)
             {
                 var berechneterInput =
                     CalcInputIgnoreBedingungRangeVersion(outputRange, befehl.befehlsTyp, befehl.valuecalc);
-                if (berechneterInput.Min <= befehl.valuebed) //Bei groesser darf das input nicht unter dem > Wert sein
+                if (berechneterInput.Min <=
+                    befehl.valuebed) //Bei groesser darf das input(min) nicht unter dem > Wert sein
                 {
                     berechneterInput.Min = befehl.valuebed + 1;
                 }
+
                 //Falls Min Max überholt wäre das nicht mehr gültig, Max wurde ja vorher sauber berechnet
                 if (berechneterInput.Max >= berechneterInput.Min)
                 {
                     retVal.Add(berechneterInput);
                 }
+
                 //jetzt noch den Range unter befehl.valuebed direk ins ergebnis aufnehmen (an der Bedinung vorbeileiten)
                 var tmpRangeItem = new RangeItem { Min = outputRange.Min, Max = outputRange.Max };
                 if (tmpRangeItem.Max > befehl.valuebed)
                 {
                     tmpRangeItem.Max = befehl.valuebed;
                 }
+
                 if (tmpRangeItem.Max >= tmpRangeItem.Min)
                 {
                     retVal.Add(tmpRangeItem);
