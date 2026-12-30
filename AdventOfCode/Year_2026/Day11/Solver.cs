@@ -36,7 +36,7 @@ internal record RangeItem
 
 public static class Solver
 {
-    const string InputFile = "Year_2026/inputs/day11_bsp3.txt";
+    const string InputFile = "Year_2026/inputs/day11_1.txt";
     private static string[] _inputRaw;
     private static List<long> _globInputResults = new List<long>();
     private static Dictionary<long, bool> _globInputDict = new Dictionary<long, bool>();
@@ -70,7 +70,7 @@ public static class Solver
         //BefehleRuckewaertsAbwickelnRekursiv(2026, 0);
         //BefehleRuckewaertsAbwickeln();
         BefehleRuckewaertsBereiche();
-        Console.WriteLine("Ergebnis: " + _globInputDict.Count);
+        //Console.WriteLine("Ergebnis: " + _globInputDict.Count);
 
         Console.WriteLine(erg);
         stopW.Stop();
@@ -80,11 +80,34 @@ public static class Solver
     private static void BefehleRuckewaertsBereiche()
     {
         //var tmpRangeItem = new RangeItem { Min = 30, Max = 100 };
-        var tmpRangeItem = new RangeItem { Min = 90, Max = 95 };
+        //var tmpRangeItem = new RangeItem { Min = 90, Max = 95 };
         //var tmpRangeItem = new RangeItem { Min = 95, Max = 115 };
         //var tmpRangeItem = new RangeItem { Min = 105, Max = 115 };
-        var inputRangeArr = CalculateInputsForSingleOutputRangeVersion(tmpRangeItem, _befehle[0]);
-        var mergedRanges = MergeArrayOfRanges(inputRangeArr);
+        //var inputRangeArr = CalculateInputsForSingleOutputRangeVersion(tmpRangeItem, _befehle[0]);
+        //var mergedRanges = MergeArrayOfRanges(inputRangeArr);
+
+        var resultList = new List<RangeItem>();
+        resultList.Add(new RangeItem { Min = 2026, Max = 2026 });
+        for (int i = _befehle.Count - 1; i >= 0; i--)
+        {
+            var tmpList = new List<RangeItem>();
+            foreach (var outputElem in resultList)
+            {
+                var inputRangeArr = CalculateInputsForSingleOutputRangeVersion(outputElem, _befehle[i]);
+                tmpList.AddRange(inputRangeArr);
+            }
+
+            resultList = MergeArrayOfRanges(tmpList);
+            Console.WriteLine("Anzahl Ranges: " + resultList.Count + " i=" + i);
+        }
+
+        long anzahlIds = 0;
+        foreach (var tmpRangeItem in resultList)
+        {
+            anzahlIds += tmpRangeItem.Max - tmpRangeItem.Min + 1;
+        }
+
+        Console.WriteLine("Ergebnis: " + anzahlIds);
     }
 
     private static List<RangeItem> MergeArrayOfRanges(List<RangeItem> inputRangeArr)
@@ -112,6 +135,7 @@ public static class Solver
                 lastRangeItem = nextRangeItem;
             }
         }
+
         retVal.Add(lastRangeItem);
 
         return retVal;
@@ -194,12 +218,18 @@ public static class Solver
     private static RangeItem CalcInputIgnoreBedingungRangeVersion(RangeItem outputRange, BefehlsTyp befehlsTyp,
         long valueCalc)
     {
+        var retval = new RangeItem();
         if (befehlsTyp == BefehlsTyp.AccPlusValue)
-            return new RangeItem { Min = outputRange.Min - valueCalc, Max = outputRange.Max - valueCalc };
+            retval = new RangeItem { Min = outputRange.Min - valueCalc, Max = outputRange.Max - valueCalc };
         if (befehlsTyp == BefehlsTyp.ValueMinusAcc)
-            return new RangeItem { Min = valueCalc - outputRange.Min, Max = valueCalc - outputRange.Max };
+            retval = new RangeItem { Min = valueCalc - outputRange.Min, Max = valueCalc - outputRange.Max };
 
-        throw new ArgumentException();
+        if (retval.Min > retval.Max)
+        {
+            retval = new RangeItem { Min = retval.Max, Max = retval.Min };
+        }
+
+        return retval;
     }
 
 
