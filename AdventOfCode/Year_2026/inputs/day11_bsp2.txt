@@ -1,0 +1,19 @@
+acc = acc + 48 if acc < 460
+acc = 1538 - acc
+acc = 2109 - acc if acc > 1055
+acc = acc + 513
+acc = acc + -8 if acc > 1554
+acc = 3937 - acc
+acc = 4773 - acc if acc > 2385
+acc = acc + 1 if acc > 2380
+acc = 4765 - acc if acc < 2382
+acc = acc + -1 if acc < 2384
+acc = 4769 - ac if ac < 2385
+acc = acc + -359 
+
+-2379+4773 = ac if ac > 2385     (ac = 2394)
+2380-1 = ac if ac > 2380         //nicht ausgeführt (ac = 2379)
+-2385+4765 = ac if ac < 2382     (ac = 2380)
+2385 = ac  if ac < 2384          //wurde nicht ausgeführt
+-2385+4769 = ac   if ac < 2385   (2384 = ac)
+2026+359  = acc
