@@ -28,10 +28,19 @@ enum BedingungTyp
     Keine
 }
 
+internal record RangeItem
+{
+    public long Min { get; set; }
+    public long Max { get; set; }
+}
+
 public static class Solver
 {
-    const string InputFile = "Year_2026/inputs/day11_1.txt";
+    const string InputFile = "Year_2026/inputs/day11_bsp3.txt";
     private static string[] _inputRaw;
+    private static List<long> _globInputResults = new List<long>();
+    private static Dictionary<long, bool> _globInputDict = new Dictionary<long, bool>();
+    private static long _globCnt = 0;
 
     private static List<(BefehlsTyp befehlsTyp, long valuecalc, BedingungTyp bedingungsTyp, long valuebed)> _befehle =
         [];
@@ -58,12 +67,92 @@ public static class Solver
         _inputRaw = File.ReadAllLines(InputFile);
         ParseInput();
         var erg = BefehleAusfuehren(415);
-        BefehleRuckewaertsAbwickeln();
+        //BefehleRuckewaertsAbwickelnRekursiv(2026, 0);
+        //BefehleRuckewaertsAbwickeln();
+        BefehleRuckewaertsBereiche();
+        Console.WriteLine("Ergebnis: " + _globInputDict.Count);
 
         Console.WriteLine(erg);
         stopW.Stop();
         Console.WriteLine(stopW.Elapsed);
     }
+
+    private static void BefehleRuckewaertsBereiche()
+    {
+        //var tmpRangeItem = new RangeItem { Min = 30, Max = 100 };
+        var tmpRangeItem = new RangeItem { Min = 90, Max = 95 };
+        var inputRangeArr = CalculateInputsForSingleOutputRangeVersion(tmpRangeItem, _befehle[0]);
+    }
+
+    private static List<RangeItem> CalculateInputsForSingleOutputRangeVersion(RangeItem outputRange,
+        (BefehlsTyp befehlsTyp, long valuecalc, BedingungTyp bedingungsTyp, long valuebed) befehl)
+    {
+        var retVal = new List<RangeItem>();
+        if (befehl.bedingungsTyp == BedingungTyp.Keine)
+        {
+            retVal.Add(CalcInputIgnoreBedingungRangeVersion(outputRange, befehl.befehlsTyp, befehl.valuecalc));
+        }
+        else
+        {
+            //acc = 4769 - acc if acc < 2385
+            /*if (befehl.bedingungTyp == BedingungTyp.Kleiner)
+            {
+                var berechneterInput = CalcInputIgnoreBedingung(output, befehl.befehlsTyp, befehl.valuecalc);
+                if (berechneterInput < befehl.valuebed)
+                {
+                    retVal.Add(berechneterInput);
+                }
+
+                if (output >= befehl.valuebed)
+                {
+                    retVal.Add(output);
+                }
+            }*/
+
+            //acc = acc + 1 if acc > 2380
+            //in 2380 -> out 2380
+            //in 2381 -> out 2382
+            //in n.e. -> out 2381  ? -> Sackgasse evtl. abbruch des Versuches in diesem Strang (für diesen Output)
+            if (befehl.bedingungsTyp == BedingungTyp.Grosser)
+            {
+                var berechneterInput =
+                    CalcInputIgnoreBedingungRangeVersion(outputRange, befehl.befehlsTyp, befehl.valuecalc);
+                if (berechneterInput.Min <= befehl.valuebed) //Bei groesser darf das input nicht unter dem > Wert sein
+                {
+                    berechneterInput.Min = befehl.valuebed + 1;
+                }
+                //Falls Min Max überholt wäre das nicht mehr gültig, Max wurde ja vorher sauber berechnet
+                if (berechneterInput.Max >= berechneterInput.Min)
+                {
+                    retVal.Add(berechneterInput);
+                }
+                //jetzt noch den Range unter befehl.valuebed direk ins ergebnis aufnehmen (an der Bedinung vorbeileiten)
+                var tmpRangeItem = new RangeItem { Min = outputRange.Min, Max = outputRange.Max };
+                if (tmpRangeItem.Max > befehl.valuebed)
+                {
+                    tmpRangeItem.Max = befehl.valuebed;
+                }
+                if (tmpRangeItem.Max >= tmpRangeItem.Min)
+                {
+                    retVal.Add(tmpRangeItem);
+                }
+            }
+        }
+
+        return retVal;
+    }
+
+    private static RangeItem CalcInputIgnoreBedingungRangeVersion(RangeItem outputRange, BefehlsTyp befehlsTyp,
+        long valueCalc)
+    {
+        if (befehlsTyp == BefehlsTyp.AccPlusValue)
+            return new RangeItem { Min = outputRange.Min - valueCalc, Max = outputRange.Max - valueCalc };
+        if (befehlsTyp == BefehlsTyp.ValueMinusAcc)
+            return new RangeItem { Min = valueCalc - outputRange.Min, Max = valueCalc - outputRange.Max };
+
+        throw new ArgumentException();
+    }
+
 
     private static void BefehleRuckewaertsAbwickeln()
     {
@@ -72,17 +161,44 @@ public static class Solver
         //var input = CalculateInputsForSingleOutput(2381, _befehle[7]);
         for (int i = _befehle.Count - 1; i >= 0; i--)
         {
-            Console.WriteLine("Pos: " + i + " outputmenge: " + outPutList.Count);
+            //Console.WriteLine("Pos: " + i + " outputmenge: " + outPutList.Count);
             var tmpList = new List<long>();
             foreach (var outputElement in outPutList)
             {
                 tmpList.AddRange(CalculateInputsForSingleOutput(outputElement, _befehle[i]));
             }
 
+            tmpList.Sort();
+            Console.WriteLine(string.Join(',', tmpList));
             outPutList = tmpList.Distinct().ToList();
         }
 
         Console.WriteLine("Ergebnis: " + outPutList.Count);
+    }
+
+    private static void BefehleRuckewaertsAbwickelnRekursiv(long output, int tiefe)
+    {
+        var curIdex = _befehle.Count - tiefe - 1;
+        if (curIdex < 0)
+        {
+            //if (!_globInputDict.ContainsKey(output)) _globInputDict.Add(output, true);
+            //if (_globInputDict.Count % 1000000 == 0) Console.WriteLine("Results: " + _globInputDict.Count);
+            _globCnt++;
+            if (_globCnt % 1000000 == 0) Console.WriteLine("Results: " + _globCnt / 1000000 + " Millionen");
+            return;
+        }
+
+        var tmpInputList = CalculateInputsForSingleOutput(output, _befehle[curIdex]);
+        if (tiefe < 85)
+        {
+            Console.WriteLine("Tiefe: " + tiefe + " CurOutputsToEval: ");
+        }
+
+
+        foreach (var nextOutput in tmpInputList)
+        {
+            BefehleRuckewaertsAbwickelnRekursiv(nextOutput, tiefe + 1);
+        }
     }
 
     private static List<long> CalculateInputsForSingleOutput(long output,

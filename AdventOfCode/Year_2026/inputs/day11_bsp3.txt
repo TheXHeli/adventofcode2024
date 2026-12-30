@@ -1,0 +1,3 @@
+acc = acc + -10 if acc > 100
+acc = acc + -60
+acc = acc + 20
