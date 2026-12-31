@@ -15,12 +15,30 @@ using Microsoft.Win32;
 
 namespace AdventOfCode.Year_2026.Day12;
 
+enum Anschluss
+{
+    Links,
+    Rechts,
+    Oben,
+    Unten
+}
+
 public static class Solver
 {
     const string InputFile = "Year_2026/inputs/day12_bsp.txt";
     private static string[] _inputRaw;
-    private static Dictionary<char, char[,]> _raumRekursiveMap;
-    private static Dictionary<char, char[,]> _raumMundaneMap;
+    private static Dictionary<char, char[,]> _raumRekursiveMap = new Dictionary<char, char[,]>();
+
+    private static Dictionary<char, char[,]> _raumMundaneMap = new Dictionary<char, char[,]>();
+
+    //Entfernungen immer in Bezug auf den Linken Eingang, Key = Zielausgang (O, U, R - Oben Unten Rechts), Value = laenge des Pfades
+    //davor raum und ebene als Keys
+    private static Dictionary<char, Dictionary<int, Dictionary<char, long>>> _pfadlaengenJeEbeneUndRaum =
+        new Dictionary<char, Dictionary<int, Dictionary<char, long>>>();
+
+    private static readonly List<Anschluss> AlleAnschluesse =
+        [Anschluss.Links, Anschluss.Rechts, Anschluss.Oben, Anschluss.Unten];
+
 
     public static void SolveIt_1stPart()
     {
@@ -29,11 +47,130 @@ public static class Solver
         long erg = 0;
         _inputRaw = File.ReadAllLines(InputFile);
         FillMapObjekte();
+        InitEbene0();
 
         Console.WriteLine(erg);
         stopW.Stop();
         Console.WriteLine(stopW.Elapsed);
     }
+
+    private static void InitEbene0()
+    {
+        foreach (var map in _raumMundaneMap)
+        {
+            _pfadlaengenJeEbeneUndRaum.Add(map.Key, new Dictionary<int, Dictionary<char, long>>());
+            var resultDict = new Dictionary<char, long>();
+            WriteResultMap(map.Value);
+            var kanten = ErzeugeKanten(map.Value);
+            //DijkstraErmittlung()
+            _pfadlaengenJeEbeneUndRaum[map.Key].Add(0, resultDict);
+            break;
+        }
+    }
+
+    private static Dictionary<long, List<(long pos, int distanz)>> ErzeugeKanten(char[,] map)
+    {
+        var retKanten = new Dictionary<long, List<(long pos, int distanz)>>();
+        var dimX = map.GetLength(0);
+        var dimY = map.GetLength(1);
+        for (int y = 0; y < dimX; y++)
+        {
+            for (int x = 0; x < dimX; x++)
+            {
+                var curKnoten = y * dimX + x;
+                var curElem = map[x, y];
+
+                foreach (var anschluss in AlleAnschluesse)
+                {
+                    var zielKnoten = GetZielKnoten(x, y, dimX, dimY, curElem, map, anschluss);
+                    if (zielKnoten != -1)
+                    {
+                        if (!retKanten.ContainsKey(curKnoten)) retKanten.Add(curKnoten, []);
+                        retKanten[curKnoten].Add((zielKnoten, 1));
+                        Console.WriteLine($"{curKnoten}_{zielKnoten}");
+                    }
+                }
+            }
+        }
+
+        return retKanten;
+    }
+
+    private static int GetZielKnoten(int x, int y, int dimX, int dimY, char curElem, char[,] map, Anschluss anschluss)
+    {
+        if (curElem == '#') return -1;
+        if (curElem == '\0') return -1;
+        switch (anschluss)
+        {
+            case Anschluss.Links:
+                if (x <= 0) return -1;
+                if (map[x - 1, y] == '#') return -1;
+                return y * dimX + x - 1;
+            case Anschluss.Rechts:
+                if (x >= dimX - 1) return -1;
+                if (map[x + 1, y] == '#') return -1;
+                return y * dimX + x + 1;
+            case Anschluss.Oben:
+                if (y <= 0) return -1;
+                if (map[x, y - 1] == '#') return -1;
+                return (y - 1) * dimX + x;
+            case Anschluss.Unten:
+                if (y >= dimY - 1) return -1;
+                if (map[x, y + 1] == '#') return -1;
+                return (y + 1) * dimX + x;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(anschluss), anschluss, null);
+        }
+    }
+
+    /*private static int DijkstraErmittlung(long startKnoten)
+    {
+        var vorgaenger = new Dictionary<long, long>();
+        vorgaenger.Add(startKnoten, -1);
+
+        var distanzZuStart = new Dictionary<long, int>();
+        _knoten = _kanten.Select(a => a.Key).ToList();
+        foreach (var kante in _kanten)
+        {
+            distanzZuStart.Add(kante.Key, int.MaxValue);
+        }
+
+        distanzZuStart[startKnoten] = 0;
+
+
+        //elemposition, distanzsumme!
+        var elemDistanzListe = new PriorityQueue<long, int>();
+        elemDistanzListe.Enqueue(startKnoten, 0);
+
+        while (elemDistanzListe.TryDequeue(out var curElem, out int curDistanzSumme))
+        {
+            if (curDistanzSumme > distanzZuStart[curElem]) continue; // veralteter Eintrag (Zwischenergebnis zu hoch)
+            foreach (var kante in _kanten[curElem])
+            {
+                if (curDistanzSumme + kante.distanz < distanzZuStart[kante.pos])
+                {
+                    var vonKnoten = GetXYFromPos(curElem);
+                    var zuKnoten = GetXYFromPos(kante.pos);
+                    Console.WriteLine($"Von: {vonKnoten.x},{vonKnoten.y} -> {zuKnoten.x},{zuKnoten.y} ");
+                    distanzZuStart[kante.pos] = curDistanzSumme + kante.distanz;
+                    vorgaenger[kante.pos] = curElem;
+                    elemDistanzListe.Enqueue(kante.pos, distanzZuStart[kante.pos]);
+                }
+            }
+        }
+
+        var steps = PassendenShelterFinden(vorgaenger);
+        Console.WriteLine($"Steps: {steps}");
+
+        return steps;
+    }*/
+
+    /*private static (int x, int y) GetXYFromPos(long kantePos)
+    {
+        var x = (int)kantePos % _borderX;
+        var y = (int)kantePos / _borderX;
+        return (x, y);
+    }*/
 
     private static void FillMapObjekte()
     {
@@ -60,22 +197,25 @@ public static class Solver
                 else if ((_inputRaw[i].Length == 0) && (startY != -1))
                 {
                     var tmpMap = FillInputMapFuerBereich(startY, i);
-                    Console.WriteLine("--- Room " + curRoom + " --- ");
-                    WriteResultMap(tmpMap);
                     startY = i + 1;
                     if (curParseMode == 1)
                     {
+                        _raumRekursiveMap.Add(curRoom, tmpMap);
                         curParseMode = 2;
-                    } else if (curParseMode == 2)
+                    }
+                    else if (curParseMode == 2)
                     {
+                        _raumMundaneMap.Add(curRoom, tmpMap);
                         curParseMode = -1;
-                    };
+                    }
+
+                    ;
                 }
             }
         }
+
         var tmpMap2 = FillInputMapFuerBereich(startY, _inputRaw.Length);
-        WriteResultMap(tmpMap2);
-        var stopStr = "";
+        _raumMundaneMap.Add(curRoom, tmpMap2);
     }
 
     private static char[,] FillInputMapFuerBereich(int startY, int endY)
