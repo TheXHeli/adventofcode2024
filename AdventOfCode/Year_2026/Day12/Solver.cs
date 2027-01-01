@@ -31,10 +31,10 @@ public static class Solver
 
     private static Dictionary<char, char[,]> _raumMundaneMap = new Dictionary<char, char[,]>();
 
-    //Entfernungen immer in Bezug auf den Linken Eingang, Key = Zielausgang (O, U, R - Oben Unten Rechts), Value = laenge des Pfades
+    //Entfernungen immer in Bezug auf den Linken Eingang, Key = Zielausgang (Anschluss-Enum), Value = laenge des Pfades
     //davor raum und ebene als Keys
-    private static Dictionary<char, Dictionary<int, Dictionary<char, long>>> _pfadlaengenJeEbeneUndRaum =
-        new Dictionary<char, Dictionary<int, Dictionary<char, long>>>();
+    private static Dictionary<char, Dictionary<int, Dictionary<Anschluss, long>>> _pfadlaengenJeEbeneUndRaum =
+        new Dictionary<char, Dictionary<int, Dictionary<Anschluss, long>>>();
 
     private static readonly List<Anschluss> AlleAnschluesse =
         [Anschluss.Links, Anschluss.Rechts, Anschluss.Oben, Anschluss.Unten];
@@ -58,13 +58,12 @@ public static class Solver
     {
         foreach (var map in _raumMundaneMap)
         {
-            _pfadlaengenJeEbeneUndRaum.Add(map.Key, new Dictionary<int, Dictionary<char, long>>());
-            var resultDict = new Dictionary<char, long>();
+            _pfadlaengenJeEbeneUndRaum.Add(map.Key, new Dictionary<int, Dictionary<Anschluss, long>>());
             WriteResultMap(map.Value);
             var kanten = ErzeugeKanten(map.Value);
-            //DijkstraErmittlung()
-            _pfadlaengenJeEbeneUndRaum[map.Key].Add(0, resultDict);
-            break;
+            var startKnoten = ((map.Value.GetLength(1) / 2) * map.Value.GetLength(0)); //linke spalte Mitte
+            DijkstraErmittlung(startKnoten, kanten, map.Value, 1, 0, map.Key);
+            //break;
         }
     }
 
@@ -87,7 +86,7 @@ public static class Solver
                     {
                         if (!retKanten.ContainsKey(curKnoten)) retKanten.Add(curKnoten, []);
                         retKanten[curKnoten].Add((zielKnoten, 1));
-                        Console.WriteLine($"{curKnoten}_{zielKnoten}");
+                        //Console.WriteLine($"{curKnoten}_{zielKnoten}");
                     }
                 }
             }
@@ -123,20 +122,28 @@ public static class Solver
         }
     }
 
-    /*private static int DijkstraErmittlung(long startKnoten)
+    /// <summary>
+    /// 
+    /// </summary>
+    /// <param name="startKnoten"></param>
+    /// <param name="kanten"></param>
+    /// <param name="map"></param>
+    /// <param name="modus">1 = Vier Türen erzeugen</param>
+    private static void DijkstraErmittlung(long startKnoten, Dictionary<long, List<(long pos, int distanz)>> kanten,
+        char[,] map, int modus, int rekursionsebene, char raum)
     {
+        var dimX = map.GetLength(0);
+        var dimY = map.GetLength(1);
         var vorgaenger = new Dictionary<long, long>();
         vorgaenger.Add(startKnoten, -1);
 
         var distanzZuStart = new Dictionary<long, int>();
-        _knoten = _kanten.Select(a => a.Key).ToList();
-        foreach (var kante in _kanten)
+        foreach (var kante in kanten)
         {
             distanzZuStart.Add(kante.Key, int.MaxValue);
         }
 
         distanzZuStart[startKnoten] = 0;
-
 
         //elemposition, distanzsumme!
         var elemDistanzListe = new PriorityQueue<long, int>();
@@ -145,13 +152,10 @@ public static class Solver
         while (elemDistanzListe.TryDequeue(out var curElem, out int curDistanzSumme))
         {
             if (curDistanzSumme > distanzZuStart[curElem]) continue; // veralteter Eintrag (Zwischenergebnis zu hoch)
-            foreach (var kante in _kanten[curElem])
+            foreach (var kante in kanten[curElem])
             {
                 if (curDistanzSumme + kante.distanz < distanzZuStart[kante.pos])
                 {
-                    var vonKnoten = GetXYFromPos(curElem);
-                    var zuKnoten = GetXYFromPos(kante.pos);
-                    Console.WriteLine($"Von: {vonKnoten.x},{vonKnoten.y} -> {zuKnoten.x},{zuKnoten.y} ");
                     distanzZuStart[kante.pos] = curDistanzSumme + kante.distanz;
                     vorgaenger[kante.pos] = curElem;
                     elemDistanzListe.Enqueue(kante.pos, distanzZuStart[kante.pos]);
@@ -159,11 +163,53 @@ public static class Solver
             }
         }
 
-        var steps = PassendenShelterFinden(vorgaenger);
-        Console.WriteLine($"Steps: {steps}");
+        if (modus == 1)
+        {
+            var resultDict = new Dictionary<Anschluss, long>();
+            //Oben Mitte:
+            var zielKnoten = dimX / 2;
+            var steps = LaengeZuZielFinden(vorgaenger, zielKnoten);
+            if (steps != -1) resultDict.Add(Anschluss.Oben, steps);
+            Console.WriteLine($"Oben: {steps}");
+            //Rechts Mitte:
+            zielKnoten = (dimY / 2) * dimX + dimX - 1;
+            steps = LaengeZuZielFinden(vorgaenger, zielKnoten);
+            if (steps != -1) resultDict.Add(Anschluss.Rechts, steps);
+            Console.WriteLine($"Rechts: {steps}");
+            //Unten Mitte:
+            zielKnoten = (dimY - 1) * dimX + dimY / 2;
+            steps = LaengeZuZielFinden(vorgaenger, zielKnoten);
+            if (steps != -1) resultDict.Add(Anschluss.Unten, steps);
+            Console.WriteLine($"Unten: {steps}");
+            
+            _pfadlaengenJeEbeneUndRaum[raum].Add(rekursionsebene, resultDict);
+        }
+    }
 
-        return steps;
-    }*/
+    private static int LaengeZuZielFinden(Dictionary<long, long> vorgaenger, int zielKnoten)
+    {
+        int steps = 0;
+        var abbr = false;
+        long vorgaengerKnoten = zielKnoten;
+        do
+        {
+            if (!vorgaenger.ContainsKey(vorgaengerKnoten))
+            {
+                break;
+            }
+
+            vorgaengerKnoten = vorgaenger[vorgaengerKnoten];
+            if (vorgaengerKnoten > 0)
+            {
+                steps++;
+            }
+        } while (vorgaengerKnoten > 0 && !abbr);
+
+        if (vorgaengerKnoten == -1) return steps;
+
+        return -1;
+    }
+
 
     /*private static (int x, int y) GetXYFromPos(long kantePos)
     {
