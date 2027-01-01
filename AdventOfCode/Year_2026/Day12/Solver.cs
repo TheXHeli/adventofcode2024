@@ -31,10 +31,13 @@ public static class Solver
 
     private static Dictionary<char, char[,]> _raumMundaneMap = new Dictionary<char, char[,]>();
 
-    //Entfernungen immer in Bezug auf den Linken Eingang, Key = Zielausgang (Anschluss-Enum), Value = laenge des Pfades
+    //Key = Zielausgang (Anschluss-Enum), Value = laenge des Pfades
     //davor raum und ebene als Keys
-    private static Dictionary<char, Dictionary<int, Dictionary<Anschluss, long>>> _pfadlaengenJeEbeneUndRaum =
-        new Dictionary<char, Dictionary<int, Dictionary<Anschluss, long>>>();
+    //Dictionary<long, List<(long pos, int distanz)
+    private static Dictionary<char, Dictionary<int, Dictionary<Anschluss, List<(Anschluss, long)>>>>
+        _pfadlaengenJeEbeneUndRaum =
+            new Dictionary<char, Dictionary<int, Dictionary<Anschluss, List<(Anschluss, long)>>>>();
+
 
     private static readonly List<Anschluss> AlleAnschluesse =
         [Anschluss.Links, Anschluss.Rechts, Anschluss.Oben, Anschluss.Unten];
@@ -56,15 +59,61 @@ public static class Solver
 
     private static void InitEbene0()
     {
+        var dimX = _raumMundaneMap['T'].GetLength(0);
+        var dimY = _raumMundaneMap['T'].GetLength(1);
+        var knotenPosAnschlussRichtung = GetKnotenPosProAnschlussRichtung(dimX, dimY);
         foreach (var map in _raumMundaneMap)
         {
-            _pfadlaengenJeEbeneUndRaum.Add(map.Key, new Dictionary<int, Dictionary<Anschluss, long>>());
+            _pfadlaengenJeEbeneUndRaum.Add(map.Key,
+                new Dictionary<int, Dictionary<Anschluss, List<(Anschluss, long)>>>());
             WriteResultMap(map.Value);
             var kanten = ErzeugeKanten(map.Value);
-            var startKnoten = ((map.Value.GetLength(1) / 2) * map.Value.GetLength(0)); //linke spalte Mitte
-            DijkstraErmittlung(startKnoten, kanten, map.Value, 1, 0, map.Key);
-            //break;
+            var resultDict = new Dictionary<Anschluss, List<(Anschluss, long)>>();
+            foreach (var anschluss in knotenPosAnschlussRichtung)
+            {
+                var vorgaenger = DijkstraErmittlung(anschluss.Value, kanten, map.Value);
+                var listAnschlussEntfernungen =
+                    GetEntfernungsListZuKnoten(anschluss.Key, knotenPosAnschlussRichtung, vorgaenger);
+                resultDict.Add(anschluss.Key, listAnschlussEntfernungen);
+            }
+
+            _pfadlaengenJeEbeneUndRaum[map.Key].Add(0, resultDict);
         }
+        var stopStr = "";
+    }
+
+    private static List<(Anschluss, long)> GetEntfernungsListZuKnoten(Anschluss startKnoten,
+        Dictionary<Anschluss, long> knotenPosAnschlussRichtung,
+        Dictionary<long, long> vorgaenger)
+    {
+        var retval = new List<(Anschluss, long)>();
+        foreach (var zielKnoten in knotenPosAnschlussRichtung.Where(a => a.Key != startKnoten))
+        {
+            var steps = LaengeZuZielFinden(vorgaenger, zielKnoten.Value);
+            if (steps != -1) retval.Add((zielKnoten.Key, steps));
+        }
+
+        return retval;
+    }
+
+    private static Dictionary<Anschluss, long> GetKnotenPosProAnschlussRichtung(int dimX, int dimY)
+    {
+        var resultDict = new Dictionary<Anschluss, long>();
+
+        //Links Mitte:
+        var zielKnoten = (dimY / 2) * dimX;
+        resultDict.Add(Anschluss.Links, zielKnoten);
+        //Oben Mitte:
+        zielKnoten = dimX / 2;
+        resultDict.Add(Anschluss.Oben, zielKnoten);
+        //Rechts Mitte:
+        zielKnoten = (dimY / 2) * dimX + dimX - 1;
+        resultDict.Add(Anschluss.Rechts, zielKnoten);
+        //Unten Mitte:
+        zielKnoten = (dimY - 1) * dimX + dimY / 2;
+        resultDict.Add(Anschluss.Unten, zielKnoten);
+
+        return resultDict;
     }
 
     private static Dictionary<long, List<(long pos, int distanz)>> ErzeugeKanten(char[,] map)
@@ -129,8 +178,8 @@ public static class Solver
     /// <param name="kanten"></param>
     /// <param name="map"></param>
     /// <param name="modus">1 = Vier Türen erzeugen</param>
-    private static void DijkstraErmittlung(long startKnoten, Dictionary<long, List<(long pos, int distanz)>> kanten,
-        char[,] map, int modus, int rekursionsebene, char raum)
+    private static Dictionary<long, long> DijkstraErmittlung(long startKnoten,
+        Dictionary<long, List<(long pos, int distanz)>> kanten, char[,] map)
     {
         var dimX = map.GetLength(0);
         var dimY = map.GetLength(1);
@@ -152,6 +201,8 @@ public static class Solver
         while (elemDistanzListe.TryDequeue(out var curElem, out int curDistanzSumme))
         {
             if (curDistanzSumme > distanzZuStart[curElem]) continue; // veralteter Eintrag (Zwischenergebnis zu hoch)
+            if (!kanten.ContainsKey(curElem)) continue;
+
             foreach (var kante in kanten[curElem])
             {
                 if (curDistanzSumme + kante.distanz < distanzZuStart[kante.pos])
@@ -163,32 +214,12 @@ public static class Solver
             }
         }
 
-        if (modus == 1)
-        {
-            var resultDict = new Dictionary<Anschluss, long>();
-            //Oben Mitte:
-            var zielKnoten = dimX / 2;
-            var steps = LaengeZuZielFinden(vorgaenger, zielKnoten);
-            if (steps != -1) resultDict.Add(Anschluss.Oben, steps);
-            Console.WriteLine($"Oben: {steps}");
-            //Rechts Mitte:
-            zielKnoten = (dimY / 2) * dimX + dimX - 1;
-            steps = LaengeZuZielFinden(vorgaenger, zielKnoten);
-            if (steps != -1) resultDict.Add(Anschluss.Rechts, steps);
-            Console.WriteLine($"Rechts: {steps}");
-            //Unten Mitte:
-            zielKnoten = (dimY - 1) * dimX + dimY / 2;
-            steps = LaengeZuZielFinden(vorgaenger, zielKnoten);
-            if (steps != -1) resultDict.Add(Anschluss.Unten, steps);
-            Console.WriteLine($"Unten: {steps}");
-            
-            _pfadlaengenJeEbeneUndRaum[raum].Add(rekursionsebene, resultDict);
-        }
+        return vorgaenger;
     }
 
-    private static int LaengeZuZielFinden(Dictionary<long, long> vorgaenger, int zielKnoten)
+    private static long LaengeZuZielFinden(Dictionary<long, long> vorgaenger, long zielKnoten)
     {
-        int steps = 0;
+        long steps = 0;
         var abbr = false;
         long vorgaengerKnoten = zielKnoten;
         do
