@@ -51,10 +51,48 @@ public static class Solver
         _inputRaw = File.ReadAllLines(InputFile);
         FillMapObjekte();
         InitEbene0();
+        FuehreRekursionAus(1);
 
         Console.WriteLine(erg);
         stopW.Stop();
         Console.WriteLine(stopW.Elapsed);
+    }
+
+    private static void FuehreRekursionAus(int tiefe)
+    {
+        var dimX = _raumMundaneMap['T'].GetLength(0);
+        var dimY = _raumMundaneMap['T'].GetLength(1);
+        //Knoten: Beispiel 3x3 Map
+        // Oben = Unten  0  1  2
+        // Links Rechts 3  4  5  6
+        // Unten= Oben   7  8  9  
+        // Oben=Unten   10 11 12 13
+        //               14 15 16
+        // deltaKnotenWiederholung = 7
+        foreach (var rekMapAktRaum in _raumRekursiveMap)
+        {
+            for (int y = 0; y < dimY; y++)
+            {
+                for (int x = 0; x < dimX; x++)
+                {
+                    var einzusetztenderRaum = rekMapAktRaum.Value[x, y];
+                    var einzusetzendeKnotenMap = _pfadlaengenJeEbeneUndRaum[einzusetztenderRaum][tiefe - 1];
+                    var knotenPosFuerAnschlussDict = new Dictionary<Anschluss, long>();
+                    var deltaKnotenWiederholung = dimX * 2 + 1;
+                    knotenPosFuerAnschlussDict.Add(Anschluss.Links, y * deltaKnotenWiederholung + dimX + x);
+                    knotenPosFuerAnschlussDict.Add(Anschluss.Rechts, y * deltaKnotenWiederholung + dimX + x + 1);
+                    knotenPosFuerAnschlussDict.Add(Anschluss.Oben, y * deltaKnotenWiederholung + x);
+                    knotenPosFuerAnschlussDict.Add(Anschluss.Unten, (y + 1) * deltaKnotenWiederholung + x);
+
+                    foreach (var einzelKnotenVerbindunden in einzusetzendeKnotenMap)
+                    {
+                        //knotenPosFuerAnschluss
+                    }
+                }
+            }
+
+            break;
+        }
     }
 
     private static void InitEbene0()
@@ -79,6 +117,7 @@ public static class Solver
 
             _pfadlaengenJeEbeneUndRaum[map.Key].Add(0, resultDict);
         }
+
         var stopStr = "";
     }
 
